@@ -1,0 +1,17 @@
+[package]
+name = "glacier-kernel"
+description = "Glacier Kernel freestanding core (Epoch 0.0.0 scaffold; not bootable yet)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+crate-type = ["rlib"]
+# The kernel crate is no_std and is not linked or testable on the host yet.
+# Host-side unit tests live in host-side workspace members (currently
+# tools/glacier-doctor). See docs/testing/TEST_STRATEGY.md.
+test = false
+doctest = false

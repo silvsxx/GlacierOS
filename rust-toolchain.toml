@@ -1,0 +1,8 @@
+# Pinned Rust toolchain for the Glacier Kernel workspace.
+# The toolchain is installed via rustup; the target x86_64-unknown-none is the
+# freestanding kernel target (no std, no host runtime).
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["x86_64-unknown-none"]

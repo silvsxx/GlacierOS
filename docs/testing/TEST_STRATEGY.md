@@ -1,0 +1,127 @@
+# Glacier Kernel — Test Strategy
+
+- **Status:** Established in Epoch 0.0.0; host pipeline operational; boot/QEMU
+  layers planned from Epoch 0.1.0
+- **Related:** `TEST_MATRIX.md`, `TRACEABILITY.md` (in `docs/requirements/`),
+  `docs/architecture/BUILD_SYSTEM.md`, `ROADMAP.md`
+
+## 1. Principles
+
+- A test result is only claimed after the command was executed and the result
+  recorded. No fabricated results, no skipped-but-reported-as-passed.
+- **QEMU is not physical hardware.** QEMU evidence supports at most
+  `QEMU-VALIDATED`; `HARDWARE-VALIDATED` requires identified real equipment,
+  firmware, logs, kernel hash and configuration (separate post-1.0.0 campaign).
+- A successful compilation proves buildability only — never runtime behavior.
+- Device detection proves discovery only — never a functional driver.
+- Timeout, panic, triple fault and "QEMU window is open" are **not success**.
+  Each run is classified explicitly (pass / timeout / panic / triple fault /
+  build failure / blocked tool).
+- Tests must be deterministic and reproducible; evidence records toolchain,
+  commands and artifact hashes when available.
+
+## 2. Validation layers
+
+| Layer | Purpose | Epoch available | Current state |
+|---|---|---|---|
+| Host unit tests | Pure logic runnable with `std` on the host: parsers, alignment/range math, memory-map normalization, device matching, ELF validation helpers, toolchain verifier logic — never importing `std` into kernel crates | 0.0.0 (tooling); kernel-logic tests from 0.1.0 | Operational: `cargo test -p glacier-doctor` (6 tests) |
+| Freestanding checks | Compile kernel crate for `x86_64-unknown-none`; inspect linked ELF sections/symbols/entry; verify Multiboot2 header; no hosted runtime symbols | 0.0.0 for crate + C++/asm probes; kernel ELF from 0.1.0 | Crate rlib builds; C++20/asm probe objects inspected via `readelf`; no linked kernel ELF yet |
+| QEMU integration | Boot via GRUB ISO, serial/debugcon log capture, timer/exception/memory/device behavior, SMP vCPUs, memory sizes | 0.1.0+ | Not run — QEMU/GRUB tooling missing on host (`BLOCKED`) |
+| Physical hardware | Real machine validation, part of a separate post-1.0.0 campaign | Post-1.0.0 | Not applicable / none claimed |
+
+## 3. Host pipeline (current)
+
+`scripts/glacier.ps1 verify` (or `make verify`) runs, failing fast and logging
+to `build/reports/verify.log`:
+
+1. `doctor` — toolchain/target/boot-tool availability check (`glacier-doctor`);
+2. `fmt-check` — `cargo fmt --all -- --check`;
+3. `check` — `cargo check` for `glacier-doctor` and `glacier-kernel`
+   (`--target x86_64-unknown-none`);
+4. `clippy` — clippy with `-D warnings` for both;
+5. `test` — host unit tests (`cargo test -p glacier-doctor`);
+6. `build` — release build of host tool and kernel crate; asserts the rlib
+   exists and is non-empty;
+7. `probes` — compiles `tests/toolchain/cpp_probe.cpp` and `asm_probe.S` with
+   `--target=x86_64-unknown-none-elf` and asserts ELF64 x86-64, no undefined
+   C++ symbols, no `.init_array`/`.ctors`/`.dtors`, and presence of
+   `glacier_asm_probe`.
+
+The kernel crate has `test = false`/`doctest = false`: it is `no_std` and not
+testable on the host. Kernel logic intended for host tests will be placed in
+host-testable crates/modules when introduced (from Epoch 0.1.0, starting with the
+Multiboot2 parser).
+
+## 4. QEMU testing (planned, Epoch 0.1.0+)
+
+Each run must save under `build/qemu/<test-id>/` (or `build/reports/`):
+
+- full QEMU command line, QEMU version, profile (`qemu-minimal`, `qemu-smp`,
+  `qemu-memory-small`, `qemu-memory-large`, `qemu-debug`, `qemu-uefi` when
+  applicable), machine/CPU/vCPU count/RAM/firmware/boot device/peripherals;
+- kernel ELF SHA-256 and ISO SHA-256; Git commit;
+- serial log and debugcon log, exit code, timeout value;
+- result classification: `PASS`, `FAIL`, `TIMEOUT`, `TRIPLE_FAULT`, `PANIC`,
+  `BLOCKED` (with reason), and a one-line observation.
+
+Minimum success for the Epoch 0.1.0 boot smoke test is a serial/debugcon log
+showing: entry magic accepted, boot info validated, long mode reached, stack
+valid, boot message printed, controlled idle marker; and QEMU exiting/halting
+according to the test definition (not merely staying alive until timeout).
+
+Profiles start at 1 vCPU; multi-vCPU from SMP (0.7.0); different resolutions
+only when framebuffer support exists.
+
+## 5. CI
+
+No CI provider/remote exists yet. The `verify` pipeline is structured to map to
+CI jobs. If a CI runner cannot run QEMU, the QEMU job must be marked
+skipped-with-reason; it must never be simulated as passing. Cache policy (when
+CI is added): keys include toolchain and configuration; cache must not mask
+missing dependencies; a full clean build must be validated periodically.
+
+## 6. Evidence and reporting
+
+- Every test in `TEST_MATRIX.md` has an ID, component, preconditions/
+  environment, action/command, expected result, status and evidence pointer.
+- Requirement traceability (`docs/requirements/TRACEABILITY.md`) links
+  requirement → implementation source → test ID → evidence → status → risk.
+  A requirement without a test is marked unverified; a test without a
+  requirement must state its justification.
+- Evidence for a release/version must identify the exact version/commit tested.
+- Old reports are never deleted; they are historical evidence.
+- Known limitations and deferred work are listed in each Epoch report.
+
+## 7. Per-Epoch minimum evidence
+
+| Epoch | Minimum evidence |
+|---|---|
+| 0.0.0 | Audit, ADRs, docs, host verify log, Git state, transition plan; no boot claim |
+| 0.1.0 | Test ISO, GRUB config, ELF, Multiboot2 validation, serial/debugcon logs, QEMU command, result |
+| 0.2.0 | GDT/IDT/TSS reports, controlled exception logs, boot regression |
+| 0.3.0 | Interrupt/timer observation, EOI confirmation, failure logs, fallback test if available |
+| 0.4.0 | Memory map, frame summary, allocator tests, mapping/permission tests, heap tests |
+| 0.5.0 | PCI inventory, parsed ACPI tables, hardware summary, resource reports, parser tests |
+| 0.6.0 | Device/driver registration, matching, probe, cleanup, lifecycle logs |
+| 0.7.0 | CPU count, AP startup, context/timing tests, concurrency tests, scheduler report |
+| 0.8.0 | Ring 3 process, demonstrated syscall, ELF validation, isolation tests, error logs |
+| 0.9.0 | Full matrix, regressions, clean build, dependency audit, RC report, known issues |
+| 1.0.0 | Release notes, test report, supported matrix, limitations, hashes, authorized tag, aligned docs |
+
+## 8. Logging and diagnostics requirements
+
+- Log levels and stable format from early boot (`[level] subsystem: message`;
+  timestamps when a timer exists; CPU id when SMP exists).
+- Logs never depend on a graphical interface; serial/debugcon first.
+- Panic policy: panic is a test failure; diagnostics avoid allocation and
+  potentially held locks; secondary CPUs follow the global panic policy;
+  QEMU reports distinguish panic from timeout/triple fault.
+
+## 9. Prohibitions
+
+- No declaring tests passed without executed commands and saved results.
+- No using QEMU as physical-hardware evidence.
+- No treating compilation as correct behavior.
+- No treating device detection as driver functionality.
+- No hiding warnings or skipping required checks silently.
+- No leaking secrets/credentials in logs or reports.

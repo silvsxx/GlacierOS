@@ -1,0 +1,12 @@
+# Build outputs (all generated artifacts live under build/)
+/build/
+/target/
+
+# Generated boot/test artifacts
+*.iso
+*.img
+*.log
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
