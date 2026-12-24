@@ -10,12 +10,14 @@ organization, device-model concepts, configuration and build organization.
 > host-side ELF/Multiboot2 validation and unit tests (stages A-I: linker/ELF,
 > Multiboot2 header, 32-to-64-bit trampoline, validated boot-info parser,
 > serial/debugcon logging, panic, CPUID/GDT/TSS/IDT, exceptions, PIC/PIT and
-> controlled idle). **No QEMU/GRUB boot has been executed**: `qemu-system-x86_64`,
-> `grub-mkrescue`, `grub-file` and `xorriso` are not installed on the
-> development host, so real boot validation is BLOCKED and Fusion 1.0.0 is not
-> complete or released. There is no memory manager, heap, DMA, scheduler, SMP,
-> user mode, syscall, driver or storage subsystem yet (planned for Fusion
-> 2.0.0-5.0.0).
+> controlled idle). **No GRUB/QEMU boot has been executed**: QEMU 11.2.0 exists
+> at `C:\Program Files\qemu\` but is not on `PATH`, while `grub-mkrescue`,
+> `grub-file` and `xorriso` are not installed; a direct QEMU `-kernel` launch
+> cannot load the Multiboot2 ELF. The GRUB config, ISO/QEMU harness and
+> boot-log validator are prepared and host-tested, but real boot validation is
+> BLOCKED, so Fusion 1.0.0 is not complete or released. There is no memory
+> manager, heap, DMA, scheduler, SMP, user mode, syscall, driver or storage
+> subsystem yet (planned for Fusion 2.0.0-5.0.0).
 
 ## What is in this repository today
 
@@ -26,9 +28,10 @@ organization, device-model concepts, configuration and build organization.
 | Pure boot/CPU/ELF library (`#![no_std]`, no unsafe, host-tested) | `lib/glacier-boot/` | IMPLEMENTED + TESTED (27/27 host tests) |
 | Host kernel image checker | `tools/glacier-imagecheck/` | IMPLEMENTED + TESTED (host CLI, run in `build`/`verify`) |
 | Toolchain verifier (host tool + tests) | `tools/glacier-doctor/` | IMPLEMENTED, BUILT, TESTED (6/6 host tests) |
+| Boot log validator (host tool + tests) | `tools/glacier-bootcheck/` | IMPLEMENTED, BUILT, TESTED (10/10 host tests) |
 | Task runner and probes | `scripts/glacier.ps1`, `Makefile`, `tests/toolchain/` | IMPLEMENTED and verified (`verify` passes host-side) |
 | Memory, scheduler, SMP, drivers, processes, storage | — | PLANNED for Fusion 2.0.0-5.0.0 — not present |
-| GRUB config, ISO, QEMU scripts/profiles | — | BLOCKED — boot tooling absent; not created yet |
+| GRUB config, ISO build, QEMU harness/profiles | `boot/grub/grub.cfg`, `scripts/glacier.ps1` (`iso`, `qemu`, `qemu-debug`) | IMPLEMENTED + host-tested where possible; **ISO/QEMU boot BLOCKED** — `grub-mkrescue`/`grub-file`/`xorriso` missing; QEMU present off `PATH` |
 
 There are no empty placeholder directories and no fake subsystems in `core/` or
 `lib/`.
@@ -38,8 +41,9 @@ There are no empty placeholder directories and no fake subsystems in `core/` or
 - **Model:** monolithic modular kernel (ADR-0001); Fusion 1.0.0 is a single
   kernel binary plus a pure host-testable boot library.
 - **Architecture:** x86_64 first; QEMU is the intended first validation
-  platform (current host lacks QEMU/GRUB); physical hardware validation is a
-  separate post-1.0.0 campaign.
+  platform (QEMU 11.2.0 is installed off `PATH`; GRUB/xorriso tooling is still
+  missing, so no ISO/boot yet); physical hardware validation is a separate
+  post-1.0.0 campaign.
 - **Bootloader:** GNU GRUB 2 (external), **Multiboot2 v2.0**, i386
   protected-mode entry with an in-kernel long-mode trampoline (ADR-0003). UEFI
   amd64 path is deferred and not claimed as supported.
@@ -62,16 +66,18 @@ See `ARCHITECTURE.md` and `docs/architecture/` for the full baseline, and
   works; `g++` from LLVM-MinGW targets Windows PE/COFF and is not used).
 - `readelf` (binutils or LLVM).
 - Windows PowerShell 5.1+ (primary runner); GNU Make optional.
-- **Required for boot validation, currently missing on the audit host:** QEMU
-  (`qemu-system-x86_64`, `qemu-img`), `grub-mkrescue`, `grub-file`, `xorriso`
-  (also absent: `mcopy`, `mformat`). They are not installed and no install was
-  attempted (installation requires maintainer authorization).
+- **Required for boot validation:** QEMU (`qemu-system-x86_64`; 11.2.0 is
+  present at `C:\Program Files\qemu\` but off `PATH`, selectable with
+  `-QemuPath` or `GLACIER_QEMU`), `grub-mkrescue`, `grub-file`, `xorriso`
+  (also optional: `mcopy`, `mformat`). **GRUB/xorriso are currently missing**;
+  no install was attempted because installation/configuration requires
+  maintainer authorization. See `docs/boot/GRUB_MULTIBOOT2.md` §8.
 
 Check your environment:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1 doctor
-# strict boot tool check (fails honestly while GRUB/QEMU are missing):
+# strict boot tool check (fails honestly while GRUB/xorriso are missing and QEMU is off PATH):
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1 doctor -Boot
 # or: make doctor
 ```
@@ -86,17 +92,23 @@ All logic lives in `scripts/glacier.ps1`; `Makefile` targets delegate to it.
 | `fmt` / `fmt-check` | Format / verify formatting |
 | `check` | `cargo check` for boot library, host tools and kernel target |
 | `clippy` | Lint with `-D warnings` |
-| `test` | Host unit tests (`glacier-boot`, `glacier-doctor`, `glacier-imagecheck`) |
+| `test` | Host unit tests (`glacier-boot`, `glacier-doctor`, `glacier-imagecheck`, `glacier-bootcheck`) |
 | `probes` | Compile and ELF-inspect freestanding C++20 and assembly probes |
 | `build` | Release build of host tools and kernel ELF; `readelf` symbol/relocation audit and `glacier-imagecheck` validation |
 | `verify` | Full host pipeline: doctor -> fmt-check -> check -> clippy -> test -> build -> probes; log in `build/reports/verify.log` |
+| `iso` | Stage `boot/grub/grub.cfg` + kernel ELF, run `grub-file`, build `build/iso/glacier.iso`; fails honestly while GRUB/xorriso are missing |
+| `qemu` / `qemu-debug` | Boot an existing ISO in QEMU (`qemu-minimal` / `qemu-debug`), capture serial/debugcon, validate markers/heartbeat, classify result; accepts `-QemuPath`, `-IsoPath`, `-TimeoutSeconds` |
 | `clean` | Remove `build/` |
 
-`iso`, `qemu` and `qemu-debug` targets do **not** exist yet — they cannot work
-until QEMU/GRUB/xorriso are available and a GRUB config/ISO pipeline is added.
+The Makefile targets `iso`, `qemu` and `qemu-debug` do **not** exist yet
+(per ADR-0004, Make targets are added only when they work); use the
+`scripts/glacier.ps1` commands directly. Both fail honestly while GRUB/xorriso
+are missing and no ISO exists. Run artifacts are written to
+`build/iso/` and `build/qemu/<profile>/<timestamp>/`.
 
 Outputs go to `build/` (git-ignored): Cargo artifacts in `build/cargo/`, probe
-objects in `build/probe/`, verification/report logs in `build/reports/`.
+objects in `build/probe/`, verification/report logs in `build/reports/`, and
+boot artifacts in `build/iso/` and `build/qemu/`.
 
 ## Documentation map
 
@@ -127,12 +139,14 @@ objects in `build/probe/`, verification/report logs in `build/reports/`.
 
 ## Limitations (Fusion 1.0.0)
 
-- **No boot validation:** no GRUB/QEMU run has been performed; serial/debugcon
-  markers and idle loop are untested at runtime.
+- **No boot validation:** no GRUB/QEMU boot has succeeded or produced
+  serial/debugcon logs; serial/debugcon markers and idle loop are untested at
+  runtime. The GRUB config, ISO/QEMU commands and log validator are prepared
+  and host-tested, but `grub-mkrescue`/`grub-file`/`xorriso` are missing and
+  QEMU is off `PATH` (direct `-kernel` does not support the Multiboot2 ELF).
 - No general memory subsystem: only temporary bootstrap page tables (4 GiB
   identity map, 2 MiB supervisor/writable pages); no PMM, VMM, heap or DMA.
 - No scheduler, SMP, user mode, syscalls, drivers, storage or networking.
-- No `grub.cfg`, ISO build script or QEMU test harness exists yet.
 - UEFI/OVMF boot path is not implemented; no UEFI claim is made.
 - `GPL-3.0-only` is adopted in manifests based on project direction; maintainer
   confirmation of the license policy is still pending (canonical GPL-3.0 text

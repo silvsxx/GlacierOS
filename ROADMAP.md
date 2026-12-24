@@ -10,8 +10,10 @@
 > below are mapped into the Fusion milestones.
 >
 > **Current status (2026-12-23):** Fusion 1.0.0 is **INCOMPLETE / BLOCKED** —
-> implemented, built and host-tested (stages A-I), but QEMU/GRUB tooling is
-> missing so no boot validation has been executed. No tag or release exists.
+> implemented, built and host-tested (stages A-I), with GRUB config/ISO/QEMU
+> harness and boot-log validator prepared; GRUB/xorriso are missing (QEMU is
+> present off `PATH`), so no boot validation has been executed. No tag or
+> release exists.
 
 - **Version reset:** This generation uses a fresh Epoch numbering starting at
   `0.0.0`. Any previous generation numbering is intentionally not reused.
@@ -44,7 +46,7 @@ target, applicable tests ran, results are recorded, and limitations are stated.
 | Epoch | Title | Fusion mapping | Status | Notes |
 |---|---|---|---|---|
 | 0.0.0 | Foundation & Architecture Reset | pre-Fusion | **Done for maintainer review** (docs + tooling foundation; kernel not bootable at that time) | see `docs/releases/EPOCH_0.0.0.md` |
-| 0.1.0 | GRUB Boot Foundation | Fusion 1.0.0 | IMPLEMENTED/BUILT/host-TESTED; boot validation **BLOCKED** on missing boot tooling (QEMU/GRUB/xorriso) | see `docs/releases/FUSION_1.0.0.md` |
+| 0.1.0 | GRUB Boot Foundation | Fusion 1.0.0 | IMPLEMENTED/BUILT/host-TESTED; GRUB config/harness prepared; boot validation **BLOCKED** on missing GRUB/xorriso (QEMU present off `PATH`) | see `docs/releases/FUSION_1.0.0.md` |
 | 0.2.0 | CPU Foundation & Exceptions | Fusion 1.0.0 | IMPLEMENTED/BUILT/host policy TESTED; runtime **BLOCKED** | included in Fusion 1.0.0 |
 | 0.3.0 | Interrupts & Time Foundations | Fusion 1.0.0 | IMPLEMENTED/BUILT (PIC/PIT baseline); runtime **BLOCKED** | included in Fusion 1.0.0 |
 | 0.4.0 | Memory Architecture | Fusion 2.0.0 | DESIGNED (contract), PLANNED (code); Fusion 1.0.0 has bootstrap page tables + map summary only | algorithm ADR due before coding |
@@ -100,8 +102,9 @@ classified separately; ELF and header inspected; boot report includes logs.
 Not in scope: UEFI/BIOS dual claim (BIOS path only; UEFI not tested and not
 claimed), GPU driver, multitasking, userland.
 
-**Prerequisite blocker:** install/verify `qemu-system-x86_64`, `grub-mkrescue`,
-`grub-file`, `xorriso` (`scripts/glacier.ps1 doctor -Boot` currently fails).
+**Prerequisite blocker:** provide `grub-mkrescue`, `grub-file` and `xorriso`
+and make QEMU (`qemu-system-x86_64` 11.2.0 exists off `PATH`) resolvable to
+`doctor -Boot`/harness (`scripts/glacier.ps1 doctor -Boot` currently fails).
 
 ## Epoch 0.2.0 — CPU Foundation & Exceptions (folded into Fusion 1.0.0)
 

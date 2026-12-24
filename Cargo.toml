@@ -15,6 +15,7 @@ members = [
     "lib/glacier-boot",
     "tools/glacier-doctor",
     "tools/glacier-imagecheck",
+    "tools/glacier-bootcheck",
 ]
 
 [workspace.package]

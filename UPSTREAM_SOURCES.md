@@ -7,8 +7,9 @@
 - **Fusion 1.0.0 status:** No third-party source code is bundled. The Cargo
   workspace has zero external crate dependencies (all workspace members depend
   only on `core`/local path crates). The only third-party text incorporated is
-  the GPL-3.0 license text. QEMU/GRUB/xorriso are still not installed, so no
-  new external tool version/origin needs recording yet.
+  the GPL-3.0 license text. QEMU 11.2.0 is present on the development host (not
+  on `PATH`); GRUB 2 ISO tooling and xorriso are still not installed, so their
+  versions/origins remain to be recorded after authorized installation.
 
 ## 1. Incorporated material
 
@@ -28,8 +29,8 @@ placed in the repository.
 | GNU Make (ezwinports) | Optional Makefile front-end | 4.4.1 | GPL-3.0-or-later | Delegates to `scripts/glacier.ps1` |
 | Git for Windows | Version control | 2.55.0.windows.3 | GPL-2.0-only (Git) | Local repository only |
 | GNU GRUB 2 (`grub-mkrescue`, `grub-file`) | Bootloader / ISO tooling | **NOT INSTALLED** on audit host | GPL-3.0-or-later | Required for Fusion 1.0.0 boot validation; record exact version/package origin then; external dependency, not copied |
-| QEMU (`qemu-system-x86_64`) | Boot/integration validation VM | **NOT INSTALLED** on audit host | GPL-2.0-only (QEMU) | Required for Fusion 1.0.0 boot validation; record exact version/package origin/source when installed |
-| xorriso | ISO 9660 backend for grub-mkrescue | **NOT INSTALLED** on audit host | GPL-3.0-or-later | Required for Fusion 1.0.0 boot validation; record version/origin then |
+| QEMU (`qemu-system-x86_64`, `qemu-img`) | Boot/integration validation VM | **Installed, off `PATH`:** 11.2.0 at `C:\Program Files\qemu\` (not used for boot validation yet) | GPL-2.0-only (QEMU) | External dependency, not copied; record package origin/source when used for validation; harness selects it with `-QemuPath`/`GLACIER_QEMU` |
+| xorriso | ISO 9660 backend for grub-mkrescue | **NOT INSTALLED** on audit host (MSYS2 `msys/xorriso` 1.5.8.2-1 available, not installed) | GPL-3.0-or-later | Required for Fusion 1.0.0 boot validation; record version/origin after authorized installation |
 
 ## 3. Reference documents (concepts only, no code)
 

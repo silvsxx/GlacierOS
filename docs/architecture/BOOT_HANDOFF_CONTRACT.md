@@ -1,7 +1,9 @@
 # Boot Handoff Contract — GRUB 2 → Glacier Kernel (Multiboot2)
 
 - **Status:** IMPLEMENTED for Fusion 1.0.0 (host-built and statically
-  inspected; QEMU/GRUB boot validation is **BLOCKED** on missing tooling). See
+  inspected; GRUB config/ISO/QEMU harness and boot-log validator are prepared
+  and host-tested; QEMU/GRUB boot validation is **BLOCKED** because GRUB/xorriso
+  are missing and QEMU is present only off `PATH`). See
   §9 for actual implementation notes and deviations from the original plan.
 - **Releases:** 0.0.0 (design) / Fusion 1.0.0 (implementation partial pending
   boot validation)
@@ -205,4 +207,5 @@ Implemented in `core/kernel/src/asm.rs`, `core/kernel/src/main.rs` and
   `GLACIER_PIT_OK ticks=...`, periodic `GLACIER_HEARTBEAT ticks=...`; fatal
   exceptions print `GLACIER_EXCEPTION vector=... name=...`.
 - **Status:** host-built, ELF/Multiboot2 validated, disassembly-inspected;
-  runtime validation **BLOCKED** on missing QEMU/GRUB/xorriso tooling.
+  runtime validation **BLOCKED** on missing GRUB/xorriso tooling (QEMU 11.2.0
+  present off `PATH`; direct `-kernel` rejects the Multiboot2 ELF).

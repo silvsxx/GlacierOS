@@ -2,7 +2,8 @@
 #
 # All real logic lives in scripts/glacier.ps1; this Makefile only delegates so
 # there is a single source of truth. Targets exist only when they work today.
-# iso / qemu / qemu-debug remain absent: GRUB/QEMU/xorriso tooling is missing.
+# The script has iso/qemu/qemu-debug commands, but they remain absent here until
+# GRUB/xorriso boot tooling exists and an ISO/QEMU boot actually works.
 
 PS := powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1
 

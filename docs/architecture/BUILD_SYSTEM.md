@@ -1,9 +1,10 @@
 # Glacier Kernel — Build System and Toolchain
 
 - **Status:** IMPLEMENTED for Fusion 1.0.0 (host tooling, boot library,
-  image checker, linked x86_64 kernel ELF, probes, verification pipeline).
-  Boot/ISO/QEMU targets remain **BLOCKED** on missing GRUB/QEMU/xorriso
-  tooling; no ISO or QEMU target exists yet.
+  image checker, boot-log validator, linked x86_64 kernel ELF, GRUB config,
+  ISO/QEMU script commands, probes, verification pipeline). ISO/QEMU execution
+  remains **BLOCKED** on missing GRUB/xorriso tooling (QEMU 11.2.0 exists off
+  `PATH`); no Make target or successful ISO/QEMU run exists yet.
 - **Related:** ADR-0004, `REWRITE_AUDIT.md`, `scripts/glacier.ps1`, `Makefile`,
   `docs/releases/FUSION_1.0.0.md`
 
@@ -14,12 +15,12 @@
 | Rust | `1.95.0`, edition 2024 | Pinned in `rust-toolchain.toml` with `rustfmt`, `clippy`, target `x86_64-unknown-none` |
 | Kernel target | `x86_64-unknown-none` | freestanding, no `std`, no host runtime, no allocator |
 | Boot library | `x86_64-unknown-none` and host tests | `lib/glacier-boot` (`#![no_std]`, `#![forbid(unsafe_code)]`) |
-| Host tool targets | host triple (Windows MSVC on this machine) | `tools/glacier-doctor`, `tools/glacier-imagecheck` |
+| Host tool targets | host triple (Windows MSVC on this machine) | `tools/glacier-doctor`, `tools/glacier-imagecheck`, `tools/glacier-bootcheck` |
 | C++ cross-compiler | `clang++` with `--target=x86_64-unknown-none-elf` | LLVM-MinGW `g++` produces PE/COFF and is rejected for kernel objects |
 | Assembly | `clang --target=x86_64-unknown-none-elf` | AT&T syntax probes; kernel entry/stubs use Rust `global_asm!` |
 | ELF inspection | `readelf`, `objdump` | LLVM-MinGW provides them; binutils also works. Use sibling `llvm-objdump.exe` from PowerShell because the PATH `objdump` wrapper is not executable there |
 | Task runner | PowerShell 5.1+ (`scripts/glacier.ps1`); GNU Make 4.x delegation | Script kept ASCII-only for PS 5.1 |
-| Boot tools (Fusion 1.0.0) | `qemu-system-x86_64`, `grub-mkrescue`, `grub-file`, `xorriso` | **Currently missing on this host** (also `qemu-img`, `mcopy`, `mformat` absent) |
+| Boot tools (Fusion 1.0.0) | `qemu-system-x86_64`, `grub-mkrescue`, `grub-file`, `xorriso` | QEMU 11.2.0 installed at `C:\Program Files\qemu\` but **off `PATH`**; `grub-mkrescue`, `grub-file`, `xorriso` **missing** (`mcopy`, `mformat` optional and absent) |
 
 Why pin 1.95.0: the host's default `stable` Rust toolchain is broken
 ("rustc.exe ... is not applicable to the toolchain"); pinning is required for
@@ -66,7 +67,9 @@ These files are toolchain probes only and are never linked into the kernel.
 
 ```text
 Cargo.toml            workspace: core/kernel, lib/glacier-boot,
-                      tools/glacier-doctor, tools/glacier-imagecheck
+                      tools/glacier-doctor, tools/glacier-imagecheck,
+                      tools/glacier-bootcheck
+boot/grub/grub.cfg    GRUB 2 test configuration (external GRUB not bundled)
 rust-toolchain.toml   pinned toolchain (Rust 1.95.0)
 .cargo/config.toml    target-dir = build/cargo; kernel target rustflags + linker script
 Cargo.lock            committed lockfile (zero third-party crates)
@@ -75,7 +78,8 @@ build/                git-ignored outputs
   probe/              toolchain probe objects
   reports/verify.log  recorded verification output
   reports/kernel-disasm.txt, kernel-entry32-disasm.txt  inspection outputs (not committed)
-  iso/, qemu/         planned; blocked on missing GRUB/QEMU/xorriso tooling
+  iso/                staged GRUB tree + glacier.iso (blocked: GRUB/xorriso missing)
+  qemu/<profile>/<timestamp>/  serial.log, debugcon.log, bootcheck.log, run.json
 ```
 
 Reproducibility rules:
@@ -101,17 +105,20 @@ target to it (no duplicated logic).
 | `scripts/glacier.ps1 fmt-check` | `make fmt-check` | `cargo fmt --all -- --check` |
 | `scripts/glacier.ps1 check` | `make check` | `cargo check` boot library + host tools + kernel (target `x86_64-unknown-none`) |
 | `scripts/glacier.ps1 clippy` | `make clippy` | clippy `-D warnings` for boot library/host tools and kernel |
-| `scripts/glacier.ps1 test` | `make test` | `cargo test` for `glacier-boot` (27 tests), `glacier-doctor` (6 tests), `glacier-imagecheck` (0 tests) |
+| `scripts/glacier.ps1 test` | `make test` | `cargo test` for `glacier-boot` (27 tests), `glacier-doctor` (6 tests), `glacier-imagecheck` (0 tests), `glacier-bootcheck` (10 tests) |
 | `scripts/glacier.ps1 probes` | `make probes` | C++20/asm freestanding compile + ELF inspection |
 | `scripts/glacier.ps1 build` | `make build` | release build of host tools + linked kernel ELF for `x86_64-unknown-none`; `readelf` audit and `glacier-imagecheck` |
+| `scripts/glacier.ps1 iso` | — (Make target absent until boot works) | checks GRUB/xorriso tooling; if present stages `build/iso/root/`, runs `grub-file --is-x86-multiboot2`, `grub-mkrescue`; currently fails honestly with missing-tool list and creates no ISO |
+| `scripts/glacier.ps1 qemu` / `qemu-debug` | — (Make targets absent until boot works) | boots an existing ISO with profile `qemu-minimal` / `qemu-debug`, captures serial/debugcon, validates via `glacier-bootcheck`, classifies result, writes `run.json`; accepts `-QemuPath`, `-IsoPath`, `-TimeoutSeconds` (fails honestly if ISO/tool missing); currently unexecuted |
 | `scripts/glacier.ps1 verify` | `make verify` | doctor -> fmt-check -> check -> clippy -> test -> build -> probes; logs to `build/reports/verify.log` |
 | `scripts/glacier.ps1 clean` | `make clean` | removes `build/` only |
 
 Windows invocation: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1 <command>`.
 
-Targets that must **not** exist yet: `iso`, `qemu`, `qemu-debug` (only created
-when they actually work and boot tooling is installed). `verify` passes
-host-side and explicitly notes that QEMU boot validation is **not** performed.
+Make targets that must **not** exist yet: `iso`, `qemu`, `qemu-debug` (only
+added when boot tooling is installed and they actually work end-to-end).
+`verify` passes host-side and explicitly notes that QEMU boot validation is
+**not** performed.
 
 ## 4. CI
 
@@ -153,8 +160,11 @@ and the active Rust target:
   `cargo fmt`, `cargo clippy`, `clang++`, `readelf`, target
   `x86_64-unknown-none`.
 - Optional: `make`, `git`.
-- Boot validation (reported missing until installed; failure with `--boot`):
-  `qemu-system-x86_64`, `grub-mkrescue`, `grub-file`, `xorriso`.
+- Boot validation (reported missing until resolvable on `PATH`; failure with
+  `--boot`): `qemu-system-x86_64`, `grub-mkrescue`, `grub-file`, `xorriso`.
+  On the current host QEMU 11.2.0 exists off `PATH`; the other three are not
+  installed. The QEMU harness can use `-QemuPath`/`GLACIER_QEMU` instead of
+  modifying `PATH`.
 - Exit codes: 0 all required pass; 1 required failure; 2 bad CLI.
 - Unit tests cover output parsing, target detection, evaluation/strict mode and
   the tool table.

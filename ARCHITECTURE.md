@@ -6,9 +6,11 @@
 - **Implementation status:** Fusion 1.0.0 Boot & CPU Foundation is implemented
   and built on the host (`core/kernel` is a linked `no_std` ELF64 Multiboot2
   kernel binary; `lib/glacier-boot` is a host-tested pure boot/CPU/ELF library;
-  `tools/glacier-imagecheck` validates the image). Host tests and ELF/header
-  checks pass, but **QEMU/GRUB boot validation is BLOCKED** (tooling absent) and
-  Fusion 1.0.0 is incomplete. No memory manager, heap, scheduler, SMP, user
+  `tools/glacier-imagecheck` validates the image; GRUB config/ISO/QEMU harness
+  and `glacier-bootcheck` were added and host-tested). Host tests and ELF/header
+  checks pass, but **QEMU/GRUB boot validation is BLOCKED** (GRUB/xorriso
+  missing; QEMU present off `PATH`) and Fusion 1.0.0 is incomplete. No memory
+  manager, heap, scheduler, SMP, user
   mode, syscalls, drivers or storage exist yet; see
   `docs/releases/FUSION_1.0.0.md` and `docs/releases/FUSION_ROADMAP.md`.
 
@@ -119,7 +121,7 @@ Per ADR-0002:
 |---|---|---|---|
 | Docs, ADRs, requirements, test matrix, Fusion policies | UPDATED / written (docs) | pre-Fusion + 1.0.0 | `EPOCH_0.0.0.md`, `FUSION_1.0.0.md`, `FUSION_ROADMAP.md`, `VERSIONING.md`, `PATCH_POLICY.md` |
 | Build/verification foundation, toolchain doctor | IMPLEMENTED + BUILT + TESTED (host) | pre-Fusion + 1.0.0 | `verify` host pipeline passes; see `FUSION_1.0.0.md` |
-| GRUB 2 + Multiboot2 boot | IMPLEMENTED + BUILT + host ELF/header validated; runtime **NOT TESTED** | 1.0.0 | blocked on missing QEMU/GRUB/xorriso tooling |
+| GRUB 2 + Multiboot2 boot | IMPLEMENTED + BUILT + host ELF/header validated; config/ISO/QEMU harness + boot-log validator host-tested; runtime **NOT TESTED** | 1.0.0 | blocked on missing GRUB/xorriso; QEMU 11.2.0 present off `PATH` |
 | Early boot/entry trampoline, serial log, panic | IMPLEMENTED + BUILT + statically inspected; runtime **NOT TESTED** | 1.0.0 | long-mode trampoline, COM1 + debugcon, panic handler, controlled idle |
 | CPU foundation, GDT, TSS, IDT, exceptions | IMPLEMENTED + BUILT; policy TESTED (host); runtime **NOT TESTED** | 1.0.0 | CPUID policy, 48 IDT gates, fatal diagnostics with CR2 |
 | Interrupt controller, timer | IMPLEMENTED + BUILT (PIC remap + PIT 100 Hz); runtime **NOT TESTED** | 1.0.0 | legacy 8259 + PIT tick counter/heartbeat markers |

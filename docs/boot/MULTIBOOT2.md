@@ -2,7 +2,9 @@
 
 - **Status:** IMPLEMENTED + TESTED (host) for Fusion 1.0.0
   (`lib/glacier-boot`, `tools/glacier-imagecheck`, `core/kernel`); real
-  GRUB/QEMU boot validation is BLOCKED because the boot tooling is absent.
+  GRUB/QEMU boot validation is BLOCKED because GRUB/xorriso are missing and
+  QEMU is present only off `PATH` (a direct `-kernel` launch rejects the
+  Multiboot2 ELF).
 - **Specification:** Multiboot2 Specification version 2.0, GNU GRUB —
   <https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html>
 - **Related:** ADR-0003, `BOOT_HANDOFF_CONTRACT.md`, `GRUB_MULTIBOOT2.md`,
@@ -153,6 +155,6 @@ Fusion 2.0.0; Fusion 1.0.0 only logs a normalized summary.
 | Memory map normalization summary | **IMPLEMENTED + TESTED (host)** — summary only; no allocator |
 | ACPI RSDP tag consumption | PLANNED — Fusion 4.0.0 (detection/logging stub in parser reports presence) |
 | `grub-file --is-x86-multiboot2` validation | **BLOCKED** — `grub-file` not installed |
-| Real GRUB/Multiboot2 boot in QEMU | **BLOCKED** — QEMU/GRUB/xorriso not installed |
+| Real GRUB/Multiboot2 boot in QEMU | **BLOCKED** — GRUB/xorriso not installed; QEMU 11.2.0 present off `PATH`; GRUB config + QEMU harness + boot-log validator prepared and host-tested |
 
 See `docs/releases/FUSION_1.0.0.md` for commands, artifact hashes and evidence.

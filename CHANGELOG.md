@@ -9,9 +9,11 @@ entries exist.
 ## [1.0.0] — UNRELEASED (INCOMPLETE; boot validation BLOCKED) — Fusion 1.0.0: Boot & CPU Foundation
 
 > Not released, not tagged. Host-side implementation, build, ELF/Multiboot2
-> validation and unit tests pass; QEMU/GRUB boot validation is blocked because
-> `qemu-system-x86_64`, `grub-mkrescue`, `grub-file` and `xorriso` are not
-> installed on the development host. See `docs/releases/FUSION_1.0.0.md`.
+> validation, unit tests, GRUB config/ISO/QEMU harness and boot-log validator
+> pass host-side checks; real ISO/QEMU boot validation is blocked because
+> `grub-mkrescue`, `grub-file` and `xorriso` are missing. QEMU 11.2.0 exists off
+> `PATH` at `C:\Program Files\qemu\`, but direct `-kernel` does not load the
+> Multiboot2 ELF. See `docs/releases/FUSION_1.0.0.md`.
 
 ### Added
 
@@ -42,6 +44,15 @@ entries exist.
   ELF64/Multiboot2 header validation; 27 host unit tests.
 - Host image checker `tools/glacier-imagecheck` validating the linked ELF64
   image, load segments and Multiboot2 header.
+- Host boot-log validator `tools/glacier-bootcheck` (10 unit tests) checking
+  banner, ordered Fusion 1.0.0 markers, fatal markers, PIT tick/rate and
+  advancing heartbeats in serial/debugcon logs.
+- Boot configuration and harness: `boot/grub/grub.cfg`; `scripts/glacier.ps1`
+  commands `iso` (stages config/ELF, `grub-file --is-x86-multiboot2`,
+  `grub-mkrescue`; fails honestly when tools are missing) and `qemu` /
+  `qemu-debug` (profiles `qemu-minimal`/`qemu-debug`, timeout/classification,
+  serial/debugcon capture, `run.json`). Makefile `iso`/`qemu` targets remain
+  absent until boot tooling works.
 - Workspace version `1.0.0`; new workspace members `lib/glacier-boot` and
   `tools/glacier-imagecheck`; `.cargo/config.toml` kernel target flags
   (`relocation-model=static`, `panic=abort`, frame pointers, linker script).
@@ -56,25 +67,30 @@ entries exist.
 ### Verified (host-side only)
 
 - `scripts/glacier.ps1 verify` passed (2026-12-23): doctor (8 required checks
-  pass; 4 boot tools missing), fmt-check, check, clippy `-D warnings`,
-  `glacier-boot` 27/27 tests, `glacier-doctor` 6/6 tests, `glacier-imagecheck`
-  0 tests, release build of host tools and kernel ELF, ELF audit (ELF64 EXEC
-  x86_64, entry `0x100018`, 4 PT_LOAD, no undefined symbols, no relocations),
-  `glacier-imagecheck` OK (34,184 bytes, SHA-256
+  pass; 4 boot tools missing from `PATH`), fmt-check, check, clippy
+  `-D warnings`, `glacier-boot` 27/27 tests, `glacier-doctor` 6/6 tests,
+  `glacier-imagecheck` 0 tests, `glacier-bootcheck` 10/10 tests, release build
+  of host tools and kernel ELF, ELF audit (ELF64 EXEC x86_64, entry `0x100018`,
+  4 PT_LOAD, no undefined symbols, no relocations), `glacier-imagecheck` OK
+  (34,184 bytes, SHA-256
   `947958B801E9F9FD8A5B5E4972781824927BE7B039D84772BFEB50A32ABB6FCE`), and
   C++20/asm toolchain probes.
+- Expected-failure checks: `scripts/glacier.ps1 iso` exits 1 with missing
+  `grub-mkrescue`/`grub-file`/`xorriso` and creates no ISO; direct QEMU 11.2.0
+  `-kernel` exits 1 with `Error loading uncompressed kernel without PVH ELF
+  Note` (not boot evidence).
 - Disassembly inspection of entry/trampoline/ISR stubs/loaders recorded under
   `build/reports/` (not committed).
 
 ### Not included / not verified
 
-- **No QEMU boot, no GRUB ISO, no `grub-file` validation, no serial/debugcon
-  runtime log:** boot tooling missing; Fusion 1.0.0 is INCOMPLETE and no release
+- **No GRUB ISO, no `grub-file` validation, no QEMU boot, no serial/debugcon
+  runtime log:** GRUB/xorriso missing; QEMU 11.2.0 present off `PATH` but not
+  usable for Multiboot2 via `-kernel`; Fusion 1.0.0 is INCOMPLETE and no release
   or tag exists.
 - No PMM, VMM, heap, DMA, scheduler, SMP, user mode, syscalls, drivers, storage
   or networking; only temporary bootstrap page tables exist.
-- No UEFI path, no `grub.cfg`/ISO/QEMU scripts, no CI, no reproducibility
-  comparison.
+- No UEFI path, no CI, no reproducibility comparison.
 - License confirmation (`GPL-3.0-only`) and ADR-0003 boot-path confirmation
   remain pending with the maintainer.
 

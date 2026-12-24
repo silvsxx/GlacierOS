@@ -14,7 +14,7 @@
 
 | Version | Title | Scope | Status |
 |---|---|---|---|
-| **1.0.0** | Boot & CPU Foundation | Real x86_64 Multiboot2 kernel image; 32-to-64-bit entry trampoline; validated boot-info parser; early serial/debugcon logging; panic; CPUID policy; GDT/TSS/IDT; exceptions; PIC/PIT baseline; controlled idle | **INCOMPLETE / BLOCKED** — implemented, built and host-tested; QEMU/GRUB boot validation pending missing tooling |
+| **1.0.0** | Boot & CPU Foundation | Real x86_64 Multiboot2 kernel image; 32-to-64-bit entry trampoline; validated boot-info parser; early serial/debugcon logging; panic; CPUID policy; GDT/TSS/IDT; exceptions; PIC/PIT baseline; controlled idle | **INCOMPLETE / BLOCKED** — implemented, built and host-tested; GRUB config/ISO/QEMU harness + boot-log validator prepared and host-tested; QEMU/GRUB boot validation pending missing GRUB/xorriso (QEMU present off `PATH`) |
 | **2.0.0** | Memory | Physical frame allocator (PMM), virtual memory manager (VMM) with permissions, kernel heap, reservations from the Multiboot2 memory map, OOM and fault handling | PLANNED |
 | **3.0.0** | Execution, Scheduler & SMP | Thread model, kernel stacks, context switching, scheduler, synchronization primitives, per-CPU data, AP startup and SMP coordination | PLANNED |
 | **4.0.0** | Isolation, Processes & Hardware | Ring 3, user address spaces, syscalls, validated ELF loading, process model, HAL/ACPI/PCI discovery, device model and driver framework, storage/block foundation | PLANNED |
@@ -61,10 +61,12 @@ Explicitly out of scope for Fusion 1.0.0: PMM, VMM, heap, DMA, scheduler, SMP,
 user mode, syscalls, storage, UEFI, graphics drivers. Bootstrap page tables are
 temporary only and are not a memory subsystem.
 
-**Blocking dependency:** `qemu-system-x86_64`, `grub-mkrescue`, `grub-file` and
-`xorriso` are absent on the development host. Host-side validation does not
-substitute for a real GRUB/Multiboot2 boot in QEMU; Fusion 1.0.0 is not
-complete until that run is recorded with serial/debugcon evidence.
+**Blocking dependency:** `grub-mkrescue`, `grub-file` and `xorriso` are absent
+on the development host; QEMU 11.2.0 exists at `C:\Program Files\qemu\` but is
+not on `PATH` and cannot load a Multiboot2 ELF via `-kernel`. The GRUB config,
+ISO/QEMU harness and boot-log validator are prepared and host-tested. Host-side
+validation does not substitute for a real GRUB/Multiboot2 boot in QEMU; Fusion
+1.0.0 is not complete until that run is recorded with serial/debugcon evidence.
 
 ## 4. Relationship to the original Epoch roadmap
 

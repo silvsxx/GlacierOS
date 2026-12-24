@@ -2,7 +2,7 @@
 
 - **Status:** Established in Epoch 0.0.0; host pipeline operational for Fusion
   1.0.0 (boot library, image checker, linked kernel ELF); QEMU boot layer
-  implemented as planned profiles only — **BLOCKED** on missing QEMU/GRUB/xorriso
+  implemented as planned profiles only — **BLOCKED** on missing GRUB/xorriso (QEMU 11.2.0 present off `PATH`)
   tooling
 - **Related:** `TEST_MATRIX.md`, `TRACEABILITY.md` (in `docs/requirements/`),
   `docs/architecture/BUILD_SYSTEM.md`, `docs/releases/FUSION_1.0.0.md`,
@@ -29,7 +29,7 @@
 |---|---|---|---|
 | Host unit tests | Pure logic runnable with `std` on the host: parsers, alignment/range math, memory-map normalization, device matching, ELF validation helpers, toolchain verifier logic — never importing `std` into kernel crates | pre-Fusion (tooling); Fusion 1.0.0 (boot logic) | Operational: `glacier-boot` 27 tests, `glacier-doctor` 6 tests, `glacier-imagecheck` 0 tests (CLI exercised by `build`) |
 | Freestanding checks | Compile kernel crate for `x86_64-unknown-none`; inspect linked ELF sections/symbols/entry; verify Multiboot2 header; no hosted runtime symbols | pre-Fusion (probes); Fusion 1.0.0 (kernel ELF) | Linked kernel ELF (`glacier-kernel`, 34,184 bytes) built; `readelf` audit and `glacier-imagecheck` pass; C++20/asm probes inspected; no GRUB/QEMU boot yet |
-| QEMU integration | Boot via GRUB ISO, serial/debugcon log capture, timer/exception/memory/device behavior, SMP vCPUs, memory sizes | Fusion 1.0.0+ | **BLOCKED** — QEMU/GRUB/xorriso tooling missing on host; not run |
+| QEMU integration | Boot via GRUB ISO, serial/debugcon log capture, timer/exception/memory/device behavior, SMP vCPUs, memory sizes | Fusion 1.0.0+ | **BLOCKED** — GRUB/xorriso missing (no ISO); QEMU 11.2.0 present off `PATH`; GRUB config, QEMU harness and boot-log validator prepared and host-tested |
 | Physical hardware | Real machine validation, part of a separate post-1.0.0 campaign | Post-1.0.0 | Not applicable / none claimed |
 
 ## 3. Host pipeline (current)
@@ -43,7 +43,7 @@ to `build/reports/verify.log`:
    `glacier-imagecheck` and `glacier-kernel` (`--target x86_64-unknown-none`);
 4. `clippy` — clippy with `-D warnings` for all workspace members;
 5. `test` — host unit tests (`glacier-boot`, `glacier-doctor`,
-   `glacier-imagecheck`);
+   `glacier-imagecheck`, `glacier-bootcheck`);
 6. `build` — release build of host tools and kernel binary/ELF; `readelf`
    audit of ELF type/machine/entry/sections/symbols/relocations and
    `glacier-imagecheck` validation of the Multiboot2 header/load segments;
@@ -59,28 +59,35 @@ header validation). `verify` ends with
 `VERIFY: PASSED (host-side Fusion 1.0.0; QEMU boot validation not performed)`
 and never counts host tests as boot evidence.
 
-## 4. QEMU testing (planned, Fusion 1.0.0+; currently BLOCKED)
+## 4. QEMU testing (harness implemented; execution BLOCKED on GRUB/xorriso)
 
-Each run must save under `build/qemu/<test-id>/` (or `build/reports/`):
+Each run must save under `build/qemu/<profile>/<timestamp>/` (the
+`scripts/glacier.ps1 qemu` harness does this):
 
-- full QEMU command line, QEMU version, profile (`qemu-minimal`, `qemu-smp`,
-  `qemu-memory-small`, `qemu-memory-large`, `qemu-debug`, `qemu-uefi` when
-  applicable), machine/CPU/vCPU count/RAM/firmware/boot device/peripherals;
-- kernel ELF SHA-256 and ISO SHA-256; Git commit;
-- serial log and debugcon log, exit code, timeout value;
-- result classification: `PASS`, `FAIL`, `TIMEOUT`, `TRIPLE_FAULT`, `PANIC`,
-  `BLOCKED` (with reason), and a one-line observation.
+- `run.json` with full QEMU command line, QEMU version/path, profile
+  (`qemu-minimal`, `qemu-debug`), machine/CPU/vCPU count/RAM/boot device,
+  timeout, ELF/ISO SHA-256, exit code and result classification;
+- `serial.log`, `debugcon.log`, `bootcheck.log`;
+- result classifications: `PASS`, `TIMEOUT`, `EARLY_EXIT`, `KERNEL_FAILURE`,
+  `BOOTCHECK_FAILED` (all non-`PASS` results fail); a blocked run reports the
+  missing precondition and creates no fabricated logs.
 
 Minimum success for the Fusion 1.0.0 boot smoke test is a serial/debugcon log
-showing the expected markers `GLACIER_BOOT_MAGIC_OK`, `GLACIER_BOOTINFO_OK`,
-`GLACIER_MEMMAP_OK`, `GLACIER_CPU_OK`, `GLACIER_GDT_OK`, `GLACIER_IDT_OK`,
-`GLACIER_PIC_OK`, `GLACIER_PIT_CONFIGURED`, `GLACIER_BOOT_OK`,
-`GLACIER_IDLE_BEGIN`, and `GLACIER_PIT_OK ticks=...` / periodic
-`GLACIER_HEARTBEAT ticks=...`; and QEMU exiting/halting according to the test
-definition (not merely staying alive until timeout).
+validated by `glacier-bootcheck`: banner + ordered markers
+`GLACIER_CPU_OK`, `GLACIER_GDT_OK`, `GLACIER_IDT_OK`, `GLACIER_PIC_OK`,
+`GLACIER_PIT_CONFIGURED`, `GLACIER_BOOT_MAGIC_OK`, `GLACIER_BOOTINFO_OK`,
+`GLACIER_MEMMAP_OK`, `GLACIER_BOOT_OK`, `GLACIER_IDLE_BEGIN`,
+`GLACIER_PIT_OK ticks=... hz=100` (`ticks >= 10`) and at least one advancing
+`GLACIER_HEARTBEAT ticks=...` (`>= 100`), with no fatal markers. Because the
+idle kernel never exits, the harness may stop QEMU only after collecting at
+least two heartbeat lines; a timeout kill without that evidence is `TIMEOUT`,
+never success. Direct QEMU `-kernel` is not used (QEMU x86 does not load a
+Multiboot2 ELF that way).
 
 Profiles start at 1 vCPU; multi-vCPU from SMP (Fusion 3.0.0); different
-resolutions only when framebuffer support exists.
+resolutions only when framebuffer support exists. Only `qemu-minimal` and
+`qemu-debug` are implemented in the harness today; other profiles in
+`docs/boot/GRUB_MULTIBOOT2.md` are planned.
 
 ## 5. CI
 

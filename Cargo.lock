@@ -7,6 +7,10 @@ name = "glacier-boot"
 version = "1.0.0"
 
 [[package]]
+name = "glacier-bootcheck"
+version = "1.0.0"
+
+[[package]]
 name = "glacier-doctor"
 version = "1.0.0"
 

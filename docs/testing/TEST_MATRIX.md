@@ -11,7 +11,9 @@
   Epoch 0.0.0 evidence remains in `docs/releases/EPOCH_0.0.0.md`.
 - **Host environment for executed checks:** Windows, Rust 1.95.0
   (`x86_64-unknown-none`), LLVM-MinGW clang 23.1.4, GNU Make 4.4.1, Git
-  2.55.0.windows.3. QEMU/GRUB/xorriso unavailable (boot tests blocked).
+  2.55.0.windows.3. QEMU 11.2.0 is installed at `C:\Program Files\qemu\` but
+  off `PATH`; `grub-mkrescue`, `grub-file` and `xorriso` are missing (boot
+  tests blocked; GRUB config/harness/validator prepared and host-tested).
 - **Status note:** "PASSED (host)" means a host-side unit, build, or static
   inspection ran and passed; it does **not** satisfy any runtime/QEMU/boot
   requirement. Fusion 1.0.0 is incomplete until boot tests marked BLOCKED
@@ -23,12 +25,12 @@
 |---|---|---|---|---|---|---|---|
 | QA-001 | Format check | Workspace | Tools installed; host | `scripts/glacier.ps1 fmt-check` | No formatting diff | PASSED | FUSION_1.0.0 report; verify.log |
 | QA-002 | Clippy/check | Workspace | Tools installed; host | `scripts/glacier.ps1 check` + `clippy` | No errors; warnings denied | PASSED | FUSION_1.0.0 report; verify.log |
-| QA-003 | Host unit tests | glacier-boot, glacier-doctor, glacier-imagecheck | Tools installed; host | `scripts/glacier.ps1 test` | All unit tests pass (27 + 6 + 0) | PASSED | FUSION_1.0.0 report; verify.log |
+| QA-003 | Host unit tests | glacier-boot, glacier-doctor, glacier-imagecheck, glacier-bootcheck | Tools installed; host | `scripts/glacier.ps1 test` | All unit tests pass (27 + 6 + 0 + 10) | PASSED | FUSION_1.0.0 report; verify.log |
 | QA-004 | Freestanding build | glacier-kernel | Target `x86_64-unknown-none` | `scripts/glacier.ps1 build` | Linked ELF64 kernel image builds cleanly | PASSED (built; not booted) | FUSION_1.0.0 report; ELF 34,184 bytes; SHA-256 `947958B8...6FCE` |
 | QA-005 | ELF inspection | Toolchain probes and kernel ELF | clang/readelf present | `scripts/glacier.ps1 probes` + `build` | Probes ELF64 self-contained; kernel ELF64 EXEC x86_64, required sections/symbols, no UND symbols, no relocations | PASSED (host) | FUSION_1.0.0 report; verify.log |
-| QA-006 | GRUB validation | Boot image | `grub-file` installed; built kernel ELF | `grub-file --is-x86-multiboot2 ...` | Header recognized | BLOCKED — `grub-file` missing | REWRITE_AUDIT §5; FUSION_1.0.0 report §5 |
-| QA-007 | QEMU boot | Boot image | QEMU/GRUB installed | QEMU profile `qemu-minimal` | Boot log evidence | BLOCKED — QEMU/GRUB/xorriso missing | REWRITE_AUDIT §5; FUSION_1.0.0 report §5 |
-| QA-008 | QEMU timeout classification | Test harness | QEMU installed | Run harness with forced timeout | Classified `TIMEOUT`, not success | NOT RUN — harness/QEMU absent | — |
+| QA-006 | GRUB validation | Boot image | `grub-file` installed; built kernel ELF | `grub-file --is-x86-multiboot2 ...` | Header recognized | BLOCKED — `grub-file` missing | FUSION_1.0.0 report §5; `scripts/glacier.ps1 iso` blocked check |
+| QA-007 | QEMU boot | Boot image | QEMU + GRUB/xorriso + ISO | QEMU profile `qemu-minimal` (`scripts/glacier.ps1 qemu`) | Boot log evidence | BLOCKED — GRUB/xorriso missing (no ISO); QEMU 11.2.0 present off `PATH` | FUSION_1.0.0 report §4-§5; direct `-kernel` rejected (not Multiboot2) |
+| QA-008 | QEMU timeout classification | Test harness | QEMU + ISO | Run `scripts/glacier.ps1 qemu -TimeoutSeconds ...` | Classified `TIMEOUT`, not success | NOT RUN — harness implemented; no ISO (`grub-mkrescue`/`xorriso` missing) | `scripts/glacier.ps1` harness code |
 | QA-009 | Dependency audit | Workspace | Host | Inspect Cargo.toml/lock, UPSTREAM_SOURCES | Zero third-party crates; provenance recorded | PASSED | FUSION_1.0.0 report; `UPSTREAM_SOURCES.md` |
 | QA-010 | Git diff review | Repository | Git repo | `git status` / `git diff` review | No unexpected changes | PASSED | FUSION_1.0.0 report §Git |
 | QA-011 | Secret scan | Repository | Git repo | Search for credentials/tokens/.env | No secrets committed | PASSED | FUSION_1.0.0 report §Security Notes |
@@ -40,12 +42,14 @@
 | QA-017 | Kernel image validation | glacier-imagecheck | Built kernel ELF | `cargo run -p glacier-imagecheck -- <ELF>` | ELF64 EXEC, load segments, Multiboot2 header offset/alignment/checksum valid | PASSED (host) | FUSION_1.0.0 report §4 |
 | QA-018 | Entry/stub disassembly inspection | core/kernel assembly | LLVM `objdump`; built ELF | Disassemble `_start32`, `entry64`, ISR stubs/table, loaders | 32-bit entry and 64-bit code in intended modes; frame layout consistent | PASSED (static inspection); runtime NOT RUN | `build/reports/kernel-disasm.txt`, `kernel-entry32-disasm.txt` |
 | QA-019 | Fusion release/versioning policy docs | docs/releases | Host | Review `FUSION_ROADMAP.md`, `VERSIONING.md`, `PATCH_POLICY.md` | Policies recorded, no auto tag | PASSED (docs) | `docs/releases/*` |
+| QA-020 | Boot log validator tests | glacier-bootcheck | Host | `cargo test -p glacier-bootcheck` | Valid ordered markers/heartbeats pass; missing/out-of-order/fatal/bad-tick logs fail (10 tests) | PASSED (host) | `tools/glacier-bootcheck/src/lib.rs`; FUSION_1.0.0 report §4 |
+| QA-021 | Boot command missing-tool behavior | ISO/QEMU scripts | Host tooling missing | `scripts/glacier.ps1 iso`; `scripts/glacier.ps1 qemu` | Fail honestly, create no ISO, do not claim boot | PASSED (expected failure: `iso` exit 1 missing `grub-mkrescue`/`grub-file`/`xorriso`; `qemu` exit 1 ISO not found) | FUSION_1.0.0 report §4 |
 
 ## Boot (`BOOT-*`) — Fusion 1.0.0 (host-validated where noted; runtime BLOCKED)
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| BOOT-001 | GRUB finds image | GRUB/ISO | Test ISO built; QEMU | `qemu-minimal` boot | GRUB menu/entry recognized | BLOCKED — GRUB/QEMU/xorriso missing | FUSION_1.0.0 report §5 |
+| BOOT-001 | GRUB finds image | GRUB/ISO | Test ISO built; QEMU | `scripts/glacier.ps1 qemu` | GRUB finds/loads ELF | BLOCKED — GRUB/xorriso missing; config exists (`boot/grub/grub.cfg`), QEMU off PATH | FUSION_1.0.0 report §5 |
 | BOOT-002 | ELF valid | Kernel ELF | Built ELF + GRUB | Host `readelf`/imagecheck; QEMU boot | ELF64 EXEC x86_64, loadable segments valid; image loaded by GRUB | PASSED (host ELF validation); QEMU load NOT RUN | FUSION_1.0.0 report §4 |
 | BOOT-003 | Multiboot2 header valid | ELF/header | Built ELF | `glacier-imagecheck` + `glacier-boot::elf`; `grub-file` | Header detected and valid | PASSED (host checks: offset `0x1000`, len 24, aligned, checksum valid); `grub-file` BLOCKED | FUSION_1.0.0 report §4 |
 | BOOT-004 | Header absent / corrupt | Build pipeline + parser | Host unit / negative fixture | `glacier-boot` ELF test; negative build fixture | Missing/corrupt header rejected | PASSED (host unit: `multiboot2_header_must_be_aligned_in_bounds_and_valid`); negative build fixture NOT RUN | `lib/glacier-boot/src/elf.rs` tests |
@@ -62,9 +66,9 @@
 | BOOT-015 | Misaligned boot info | Parser | Host unit | Synthetic misaligned ptr | Rejected | PASSED (host unit) | `magic_and_pointer_validation` |
 | BOOT-016 | Inadequate stack | Entry setup | Static review / QEMU | Entry test | Fails before calling Rust (or static guarantee) | NOT RUN (static inspection only: 32 KiB boot stack + 8 KiB double-fault IST1 stack in `.bss`) | `core/kernel/src/asm.rs`, `arch.rs` |
 | BOOT-017 | Missing required CPU feature | CPU init | Host unit / QEMU restricted CPU | Policy test; boot | Clear controlled rejection | PASSED (host unit `long_mode_is_required`); QEMU NOT RUN | `lib/glacier-boot/src/cpu.rs` tests |
-| BOOT-018 | QEMU timeout | Harness | QEMU | Forced timeout | Classified timeout, not success | BLOCKED — no QEMU/harness | FUSION_1.0.0 report §5 |
-| BOOT-019 | Triple fault | Harness/QEMU | Fault injection | QEMU `-no-reboot` run | Test fails, log preserved | BLOCKED — no QEMU | FUSION_1.0.0 report §5 |
-| BOOT-020 | Expected idle | Boot smoke | QEMU | Boot to `GLACIER_IDLE_BEGIN`/PIT markers | Explicit success criterion met | BLOCKED — no QEMU/GRUB | FUSION_1.0.0 report §5 |
+| BOOT-018 | QEMU timeout | Harness | QEMU + ISO | Forced `-TimeoutSeconds` | Classified `TIMEOUT`, not success | NOT RUN — harness implemented; no ISO (`grub-mkrescue`/`xorriso` missing) | `scripts/glacier.ps1`; FUSION_1.0.0 report §4 |
+| BOOT-019 | Triple fault | Harness/QEMU | Fault injection + ISO | QEMU `-no-reboot` run | Test fails, log preserved | BLOCKED — no ISO; harness classifies `EARLY_EXIT`/fatal markers as failure | `scripts/glacier.ps1`; FUSION_1.0.0 report §5 |
+| BOOT-020 | Expected idle | Boot smoke | QEMU + ISO | Boot to `GLACIER_IDLE_BEGIN`/PIT markers and advancing heartbeat | Explicit success criterion met | BLOCKED — no ISO (`grub-mkrescue`/`xorriso` missing); validator prepared and host-tested | `tools/glacier-bootcheck` (10 tests); FUSION_1.0.0 report §5 |
 
 ## CPU and exceptions (`CPU-*`) — Fusion 1.0.0 (runtime blocked on QEMU)
 
@@ -228,8 +232,9 @@
 ## Notes
 
 - Rows `BLOCKED`/`NOT RUN` are not failures of the host-side Fusion 1.0.0
-  work: runtime rows require missing boot tooling (QEMU/GRUB/xorriso) and most
-  remaining rows belong to later Fusion milestones.
+  work: runtime rows require missing GRUB/xorriso tooling (QEMU 11.2.0 is
+  present off `PATH`; no ISO can be built yet) and most remaining rows belong
+  to later Fusion milestones.
 - Host-side `PASSED` results for parser, policy, build, ELF and static
   disassembly checks do not satisfy boot/runtime acceptance; Fusion 1.0.0 is
   incomplete until the blocked QEMU/GRUB tests execute and pass.
