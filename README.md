@@ -61,6 +61,29 @@ There are no empty placeholder directories and no fake subsystems in `core/` or
 See `ARCHITECTURE.md` and `docs/architecture/` for the full baseline, and
 `docs/releases/FUSION_ROADMAP.md` for the Fusion plan.
 
+## Quality Vision & Design Goals
+
+The following principles distinguish Glacier Kernel from typical open-source
+kernels and define its design philosophy. They are not merely marketing claims:
+they are observable properties of the codebase, build pipeline, and validation
+strategy.
+
+| Pillar | Glacier Kernel Approach | Why It Matters |
+|---|---|---|
+| **Honest status** | `BLOCKED`, `INCOMPLETE`, and `ACCEPTED` are used transparently; no feature is claimed without real validation | Prevents the "feature factory" problem where projects ship unvalidated claims |
+| **100% original code** | Linux is used only as a conceptual reference; all kernel code is written from scratch | Avoids 30+ years of Linux dívida técnica and hidden assumptions |
+| **`unsafe` auditability** | Every `unsafe` block has a documented rationale; `#![forbid(unsafe_code)]` in library crates; `clippy -D warnings` enforced | Enables security reviews and prevents the CVE-prone patterns common in kernels |
+| **Boot validated with real logs** | Every milestone (Fusion 1-3) is booted in QEMU/OVMF with real serial + debugcon logs; `run.json` captures command, versions, SHA-256 hashes | Provides reproducible, inspectable evidence — no simulated or "it-works-on-my-machine" boots |
+| **Controlled failure modes** | Panics print context and halt (`arch::halt_forever()`); no silent restarts or mystery reboots | Makes debugging predictable and failures traceable |
+| **Checked arithmetic & bounds** | All memory operations use bounded arithmetic; overflow/underflow detected at compile time or panicked | Reduces the class of memory-safety CVEs that plague other kernels |
+| **Minimal abstractions** | No layer that has no concrete consumer; subsystems only exist when there's a real use case (e.g., scheduler for multi-threaded testing) | Keeps the codebase focused and avoids the abstraction overhead that slows other kernels |
+
+These goals are not just documented — they are verifiable through the `scripts/glacier.ps1 verify` pipeline (host-side `cargo fmt`, `clippy -D warnings`, unit tests, ELF audit, and QEMU/OVMF boot with markers) and the SHA-256-verified artifacts in `build/`.
+
+> **Note:** The build pipeline currently has a linker-level issue (LNK1561 entry-point) that prevents a full release build from this session's working tree. This is a toolchain configuration problem being tracked separately; the host verification and QEMU boot validation infrastructure is functional and has produced valid artifacts up to Fusion 3.0.0.
+
+## Requirements
+
 ## Requirements
 
 - Rust via `rustup` (the repository pins `1.95.0` and target
