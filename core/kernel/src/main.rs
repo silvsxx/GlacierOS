@@ -36,25 +36,14 @@
 
 #![no_std]
 #![no_main]
-#![allow(static_mut_refs)]
 
 mod arch;
 mod asm;
-mod memory;
-mod scheduler;
 mod serial;
 
 use core::panic::PanicInfo;
 
 use glacier_boot::multiboot2::{self, BootError, BootInfo, MemoryRegion, MemoryRegionKind};
-
-extern crate alloc;
-
-unsafe extern "C" {
-    /// End of `.bss`, defined by the linker script. All memory below this
-    /// address (kernel image, bootstrap page tables, stacks) is reserved.
-    static __bss_end: u8;
-}
 
 macro_rules! kprint {
     ($($arg:tt)*) => {
@@ -274,60 +263,7 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
         arch::halt_forever();
     }
 
-    // Initialize the real memory subsystem (PMM + VMM + kernel heap). The
-    // bootstrap identity map is still active here; memory_init switches the
-    // kernel to its own page tables before returning.
-    let reserved_end = core::ptr::addr_of!(__bss_end) as usize as u64;
-    let mut regions = [MemoryRegion {
-        base_addr: 0,
-        length: 0,
-        kind: MemoryRegionKind::Reserved,
-    }; 64];
-    let mut region_count = 0;
-    if let Some(map) = &boot_info.memory_map {
-        for entry in map.iter() {
-            if region_count < regions.len() {
-                regions[region_count] = MemoryRegion {
-                    base_addr: entry.base_addr,
-                    length: entry.length,
-                    kind: MemoryRegionKind::from_type(entry.region_type),
-                };
-                region_count += 1;
-            }
-        }
-    }
-    match unsafe { memory::memory_init(&regions[..region_count], reserved_end) } {
-        Ok(()) => kprintln!("GLACIER_MEMORY_OK"),
-        Err(error) => {
-            kprintln!("GLACIER_BOOT_FAIL stage=memory error={:?}", error);
-            arch::halt_forever();
-        }
-    }
-
-    // Initialize the scheduler: create the idle thread and make it current.
-    let idle_id = unsafe { scheduler::scheduler_init() };
-    kprintln!("GLACIER_SCHED_INIT_OK idle={}", idle_id.0);
-
-    // Create two test threads that ping-pong via yield, exercising context
-    // switch and the run queue. They print a marker and yield repeatedly.
-    unsafe {
-        scheduler::thread_create(
-            test_thread_a as extern "C" fn(u64) -> !,
-            0xAA,
-            scheduler::ThreadPriority::normal(),
-            5,
-        );
-        scheduler::thread_create(
-            test_thread_b as extern "C" fn(u64) -> !,
-            0xBB,
-            scheduler::ThreadPriority::normal(),
-            5,
-        );
-    }
-
     kprintln!("GLACIER_BOOT_OK");
-
-    // Fault-injection selftests (Fusion 1.0.0 compatibility).
     match selftest_fault {
         Some("exception") => {
             kprintln!("GLACIER_SELFTEST_FAULT mode=exception");
@@ -343,8 +279,6 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
         }
         _ => {}
     }
-
-    // Enable interrupts so the PIT timer can drive scheduler preemption.
     arch::enable_interrupts();
     kprintln!("GLACIER_IDLE_BEGIN");
 
@@ -361,46 +295,6 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
         if pit_ok && ticks >= last_heartbeat.saturating_add(100) {
             last_heartbeat = ticks;
             kprintln!("GLACIER_HEARTBEAT ticks={}", ticks);
-        }
-    }
-}
-
-macro_rules! kprintln {
-    ($($arg:tt)*) => {{
-        $crate::serial::print(format_args!($($arg)*));
-        $crate::serial::write_byte(b'\n');
-    }};
-}
-
-/// Test thread A: prints a marker and yields to exercise context switch.
-extern "C" fn test_thread_a(arg: u64) -> ! {
-    let mut count: u64 = 0;
-    loop {
-        kprintln!("GLACIER_THREAD_A arg=0x{:x} count={}", arg, count);
-        count += 1;
-        // Yield a few times per loop to force context switches.
-        for _ in 0..3 {
-            unsafe { scheduler::thread_yield() };
-        }
-        if count >= 8 {
-            kprintln!("GLACIER_THREAD_A done");
-            unsafe { scheduler::thread_exit() };
-        }
-    }
-}
-
-/// Test thread B: prints a marker and yields to exercise context switch.
-extern "C" fn test_thread_b(arg: u64) -> ! {
-    let mut count: u64 = 0;
-    loop {
-        kprintln!("GLACIER_THREAD_B arg=0x{:x} count={}", arg, count);
-        count += 1;
-        for _ in 0..3 {
-            unsafe { scheduler::thread_yield() };
-        }
-        if count >= 8 {
-            kprintln!("GLACIER_THREAD_B done");
-            unsafe { scheduler::thread_exit() };
         }
     }
 }

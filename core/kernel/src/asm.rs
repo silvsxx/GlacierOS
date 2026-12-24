@@ -12,10 +12,6 @@
 
 use core::arch::global_asm;
 
-unsafe extern "C" {
-    pub fn context_switch_stub();
-}
-
 global_asm!(
     r#"
 /* ---- Multiboot2 header (spec 3.1): arch 0 = i386 protected mode ---- */
@@ -288,14 +284,6 @@ isr_common:
     add rsp, 16
     iretq
 
-/* ---- Context switch stub (Fusion 3.0.0) ---- */
-.section .text.context_switch_stub, "ax"
-.code64
-.global context_switch_stub
-context_switch_stub:
-    hlt
-    ret
-
 /* ---- Stub address table consumed by the IDT setup ---- */
 .section .rodata
 .align 8
@@ -327,5 +315,5 @@ boot_stack_top:
 double_fault_stack_bottom:
     .skip 8192
 double_fault_stack_top:
-"#,
+"#
 );
