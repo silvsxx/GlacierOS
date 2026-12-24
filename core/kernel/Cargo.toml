@@ -1,6 +1,6 @@
 [package]
 name = "glacier-kernel"
-description = "Glacier Kernel freestanding core (Epoch 0.0.0 scaffold; not bootable yet)"
+description = "Glacier Kernel freestanding x86_64 Multiboot2 boot image (Fusion 1.0.0)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,8 +10,16 @@ publish.workspace = true
 [lib]
 path = "src/lib.rs"
 crate-type = ["rlib"]
-# The kernel crate is no_std and is not linked or testable on the host yet.
-# Host-side unit tests live in host-side workspace members (currently
-# tools/glacier-doctor). See docs/testing/TEST_STRATEGY.md.
+# Host-side unit tests live in host-testable workspace members
+# (lib/glacier-boot, tools/glacier-doctor). The kernel binary itself is
+# validated by static ELF/header checks and (when available) QEMU boot tests.
 test = false
 doctest = false
+
+[[bin]]
+name = "glacier-kernel"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+glacier-boot = { path = "../../lib/glacier-boot" }

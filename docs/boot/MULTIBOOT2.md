@@ -1,11 +1,15 @@
 # Multiboot2 Protocol Notes and Parser Requirements
 
-- **Status:** DESIGNED (parser not implemented; Epoch 0.1.0)
+- **Status:** IMPLEMENTED + TESTED (host) for Fusion 1.0.0
+  (`lib/glacier-boot`, `tools/glacier-imagecheck`, `core/kernel`); real
+  GRUB/QEMU boot validation is BLOCKED because the boot tooling is absent.
 - **Specification:** Multiboot2 Specification version 2.0, GNU GRUB —
   <https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html>
-- **Related:** ADR-0003, `BOOT_HANDOFF_CONTRACT.md`, `GRUB_MULTIBOOT2.md`
-- **Epochs:** header + parser/validation in 0.1.0; memory-map normalization in
-  0.4.0
+- **Related:** ADR-0003, `BOOT_HANDOFF_CONTRACT.md`, `GRUB_MULTIBOOT2.md`,
+  `docs/releases/FUSION_1.0.0.md`
+- **Releases:** Fusion 1.0.0 implements the header, validated parser and
+  memory-map normalization summary; full allocation/reservation tracking
+  belongs to Fusion 2.0.0 (Memory).
 
 ## 1. OS image / Multiboot2 header (spec §3.1)
 
@@ -28,14 +32,18 @@
   preference, type 6 module alignment, type 7 EFI boot services, type 8 EFI
   i386 entry address, type 9 EFI amd64 entry address, type 10 relocatable,
   type 0 end.
-- **Epoch 0.1.0 image:** ELF64 with the header in an allocated, 64-bit-aligned
-  section near the start of the image, architecture `0`, only the terminating
-  tag (no address/entry/EFI/relocatable tags). ELF entry point and program
-  headers are used by GRUB for loading.
-- Verification pipeline must check: header magic present in the ELF within the
-  first 32 KiB, 8-byte alignment of header and tags, checksum zero,
-  architecture 0, end tag present; plus `readelf`/`objdump` inspection and
-  `grub-file --is-x86-multiboot2` (when available).
+- **Fusion 1.0.0 image:** ELF64 with the header in an allocated, 64-bit-aligned
+  section near the start of the image (`.multiboot2` kept first by
+  `core/kernel/linker.ld`), architecture `0`, only the terminating tag (no
+  address/entry/EFI/relocatable tags). ELF entry point and program headers are
+  used by GRUB for loading. The linked image places the header at file offset
+  `0x1000` (length 24, 8-byte aligned); `tools/glacier-imagecheck` and
+  `glacier-boot::elf` verify it on every `build`/`verify`.
+- Verification pipeline checks on the host: header magic present in the ELF
+  within the first 32 KiB, 8-byte alignment of header, checksum zero,
+  architecture 0, end tag present, plus `readelf`/`objdump` inspection.
+  `grub-file --is-x86-multiboot2` remains **BLOCKED** until GRUB tooling is
+  installed.
 
 ## 2. Entry machine state (spec §3.3 — chosen path)
 
@@ -48,7 +56,7 @@ Other paths (not chosen): EFI i386 with boot services (spec §3.4; tags 7 + 8)
 and EFI amd64 with boot services (spec §3.5; tags 7 + 9; paging enabled with
 UEFI memory identity-mapped; boot info and kernel/modules must stay below
 4 GiB). They are documented for completeness and are **not supported** in
-Epoch 0.1.0.
+Fusion 1.0.0.
 
 ## 3. Boot information format (spec §3.6)
 
@@ -93,10 +101,11 @@ Memory-map entry types: `1` available RAM; `3` usable memory holding ACPI
 information; `4` reserved memory to be preserved on hibernation; `5` defective
 RAM; any other value = reserved.
 
-## 4. Parser validation requirements (Epoch 0.1.0)
+## 4. Parser validation requirements (implemented in `lib/glacier-boot`)
 
-The parser is pure logic (candidate for host unit tests with synthetic buffers)
-and must:
+The parser is pure logic (`#![no_std]`, `#![forbid(unsafe_code)]`) in
+`lib/glacier-boot/src/multiboot2.rs`, host-tested with synthetic buffers. It
+must:
 
 1. Reject null, misaligned (not 8-byte), or out-of-range boot info addresses
    before dereferencing.
@@ -120,22 +129,30 @@ and must:
    truncated, overflow, missing terminator, bad tag size, unsupported entry
    version, etc.) — never silently treat invalid data as valid.
 
-### Host test vectors (planned `BOOT-*` / `MM-*` tests)
+### Host test vectors (implemented in `cargo test -p glacier-boot`)
 
-Valid minimal boot info; bad magic; null pointer; misaligned pointer; tag with
-size < 8; tag size exceeding total; tag crossing end; missing terminator; empty
-memory map; memory-map entry overflow (`base + length` wraps); overlapping
-entries; zero-length entry; unknown tag; truncated string; framebuffer absent;
-module absent; command line empty; total_size smaller than fixed part;
-`total_size` overflowing 32-bit addition.
+Covered by the 27 host tests: valid minimal boot info; bad magic; null pointer;
+misaligned pointer; tag with size < 8; tag size exceeding total; tag crossing
+end; missing terminator; empty memory map; memory-map entry overflow
+(`base + length` wraps); zero-length entry; unknown tag; truncated/non-UTF-8
+strings; framebuffer validation; module validation/counting; total_size errors;
+memory-map entry-size variants; region capacity limits; memory-total overflow;
+CPU policy (long-mode required, optional features, leaf bounds, vendor/brand);
+ELF header/program-header/Multiboot2 search validation. Overlapping entries and
+full allocator reservations are handled by the normalization consumer in
+Fusion 2.0.0; Fusion 1.0.0 only logs a normalized summary.
 
 ## 5. Implementation status
 
 | Item | Status |
 |---|---|
 | Protocol/validation design | DESIGNED (this doc) |
-| Multiboot2 header emission in ELF | PLANNED — Epoch 0.1.0 |
-| Entry validation + trampoline | PLANNED — Epoch 0.1.0 |
-| Validated parser + host unit tests | PLANNED — Epoch 0.1.0 |
-| Memory map normalization | PLANNED — Epoch 0.4.0 |
-| ACPI RSDP tag consumption | PLANNED — Epoch 0.5.0 |
+| Multiboot2 header emission in ELF | **IMPLEMENTED + validated (host)** — `core/kernel/src/asm.rs`, `linker.ld`, `glacier-imagecheck` |
+| Entry validation + long-mode trampoline | **IMPLEMENTED + built**; disassembly inspected; QEMU runtime **BLOCKED** |
+| Validated parser + host unit tests | **IMPLEMENTED + TESTED (host)** — 27/27 `glacier-boot` tests |
+| Memory map normalization summary | **IMPLEMENTED + TESTED (host)** — summary only; no allocator |
+| ACPI RSDP tag consumption | PLANNED — Fusion 4.0.0 (detection/logging stub in parser reports presence) |
+| `grub-file --is-x86-multiboot2` validation | **BLOCKED** — `grub-file` not installed |
+| Real GRUB/Multiboot2 boot in QEMU | **BLOCKED** — QEMU/GRUB/xorriso not installed |
+
+See `docs/releases/FUSION_1.0.0.md` for commands, artifact hashes and evidence.

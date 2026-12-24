@@ -4,7 +4,7 @@
 //!   glacier-doctor [--boot] [--help]
 //!
 //! Exit codes:
-//!   0  all required checks passed (with --boot: all boot-epoch checks too)
+//!   0  all required checks passed (with --boot: all boot tools too)
 //!   1  at least one required check failed
 //!   2  invalid command line
 
@@ -23,7 +23,7 @@ USAGE:
     glacier-doctor [--boot] [--help]
 
 OPTIONS:
-    --boot    also require the GRUB/QEMU tools needed from Epoch 0.1.0
+    --boot    also require the GRUB/QEMU tools needed for Fusion 1.0.0 boot validation
     --help    show this help
 
 EXIT CODES:
@@ -77,7 +77,7 @@ fn main() -> ExitCode {
     }
 
     println!(
-        "Glacier Kernel toolchain report (Epoch 0.0.0; make projects pinned by rust-toolchain.toml)"
+        "Glacier Kernel toolchain report (Fusion 1.0.0; toolchain pinned by rust-toolchain.toml)"
     );
     println!();
 
@@ -105,7 +105,7 @@ fn main() -> ExitCode {
                 }
                 Need::BootEpoch => {
                     println!(
-                        "[BOOT]    {:<22} {reason} — needed from Epoch 0.1.0: {}",
+                        "[BOOT]    {:<22} {reason} — needed for Fusion 1.0.0 boot validation: {}",
                         spec.label, spec.purpose
                     );
                     boot_missing.push(spec.label);
@@ -148,7 +148,7 @@ fn main() -> ExitCode {
 
     println!();
     println!(
-        "Summary: {} required checks passed, {} required failed, {} boot-epoch missing, {} optional missing",
+        "Summary: {} required checks passed, {} required failed, {} boot-tool missing, {} optional missing",
         eval.required_ok,
         eval.failures.len(),
         eval.boot_missing.len(),
@@ -156,10 +156,10 @@ fn main() -> ExitCode {
     );
 
     if eval.is_ok() {
-        println!("Result: OK for Epoch 0.0.0");
+        println!("Result: OK for Fusion 1.0.0 host workflow");
         if !eval.boot_missing.is_empty() {
             println!(
-                "Note: boot tooling is missing ({}). Epoch 0.1.0 requires it; see docs/boot/GRUB_MULTIBOOT2.md.",
+                "Note: boot tooling is missing ({}). QEMU boot validation for Fusion 1.0.0 is BLOCKED until it is installed; see docs/boot/GRUB_MULTIBOOT2.md.",
                 eval.boot_missing.join(", ")
             );
         }

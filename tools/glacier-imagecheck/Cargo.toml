@@ -1,0 +1,15 @@
+[package]
+name = "glacier-imagecheck"
+description = "Host-side validator for the Glacier Kernel ELF64/Multiboot2 image"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "glacier-imagecheck"
+path = "src/main.rs"
+
+[dependencies]
+glacier-boot = { path = "../../lib/glacier-boot" }

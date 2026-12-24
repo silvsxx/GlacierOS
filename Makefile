@@ -1,8 +1,8 @@
-# Glacier Kernel — Makefile task front-end (Epoch 0.0.0).
+# Glacier Kernel — Makefile task front-end (Fusion 1.0.0).
 #
 # All real logic lives in scripts/glacier.ps1; this Makefile only delegates so
 # there is a single source of truth. Targets exist only when they work today.
-# iso / qemu / qemu-debug are intentionally absent until Epoch 0.1.0.
+# iso / qemu / qemu-debug remain absent: GRUB/QEMU/xorriso tooling is missing.
 
 PS := powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1
 

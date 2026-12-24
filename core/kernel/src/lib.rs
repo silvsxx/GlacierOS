@@ -1,32 +1,33 @@
-//! # Glacier Kernel — freestanding core crate (Epoch 0.0.0 scaffold)
+//! # Glacier Kernel — freestanding core crate (Fusion 1.0.0)
 //!
 //! Module:
-//! Purpose: anchor crate for the freestanding (`x86_64-unknown-none`) build of
-//!          the Glacier Kernel.
-//! Epoch: 0.0.0
-//! Status: SCAFFOLDED — proves that the pinned toolchain can compile a
-//!         `#![no_std]` crate for the freestanding kernel target. It contains
-//!         no boot entry, no CPU setup, no memory management and no drivers.
+//! Purpose: library anchor for the freestanding (`x86_64-unknown-none`) build
+//!          of the Glacier Kernel. The real bootable binary target is
+//!          `src/main.rs` (`glacier-kernel`), which uses the assembly entry in
+//!          `src/asm.rs` and the modules `arch`, `serial` and `main`.
+//! Version: Fusion 1.0.0 (workspace version 1.0.0)
+//! Status: IMPLEMENTED + BUILT; host-side ELF/Multiboot2 validation passes;
+//!         QEMU/GRUB runtime boot validation is PENDING (tooling absent).
 //! Owner: Glacier Kernel maintainer
 //! Public API: [`KERNEL_VERSION`]
-//! Internal API: none
-//! Dependencies: `core` only (no `alloc`, no `std`, no external crates)
-//! Initialization Order: none (not bootable in Epoch 0.0.0)
-//! Execution Context: not applicable
-//! Concurrency Model: not applicable
-//! Memory Ownership: not applicable
-//! Error Model: not applicable
-//! Logging: not available yet (planned for Epoch 0.1.0 early boot serial log)
-//! Security Invariants: none yet — no code executes
-//! Tests: build verification through scripts/glacier.ps1 (target
-//!        `x86_64-unknown-none`); no runtime tests exist yet
-//! Known Limitations: not linked, not bootable, no panic handler, no linker
-//!                    script, no allocator
-//! Future Work: Epoch 0.1.0 adds the Multiboot2 entry path, linker script,
-//!              early serial logging and a minimal panic handler.
-//!
-//! No subsystem modules are declared here on purpose: empty modules would
-//! suggest functionality that does not exist yet.
+//! Internal API: binary target modules (`asm`, `arch`, `serial`, `main`)
+//! Dependencies: `core`, `glacier-boot` (binary target); no `alloc`, no `std`,
+//!               no external crates
+//! Initialization Order: serial -> boot info parse -> CPUID/policy ->
+//!          GDT/TSS -> IDT -> PIC -> PIT -> enable interrupts -> idle
+//! Execution Context: single-core ring 0
+//! Concurrency Model: interrupts disabled until final idle phase; timer IRQ
+//!          only increments an atomic tick counter
+//! Memory Ownership: temporary bootstrap page tables only; no PMM/VMM/heap
+//! Error Model: fatal boot errors print a `GLACIER_*` marker and halt
+//! Logging: COM1 115200 8N1 and QEMU debugcon port 0xE9
+//! Security Invariants: boot info pointer/size validated before reads; all
+//!          execution remains in ring 0
+//! Tests: host unit tests in `lib/glacier-boot`; kernel image validation via
+//!        `tools/glacier-imagecheck`; runtime QEMU tests pending tooling
+//! Known Limitations: no allocator/PMM/VMM/heap/DMA, no scheduler/SMP, no
+//!          user mode/syscalls/drivers/storage, no UEFI path; bootstrap
+//!          identity map covers only the low 4 GiB
 
 #![no_std]
 

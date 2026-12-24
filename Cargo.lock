@@ -3,9 +3,23 @@
 version = 4
 
 [[package]]
+name = "glacier-boot"
+version = "1.0.0"
+
+[[package]]
 name = "glacier-doctor"
-version = "0.0.0"
+version = "1.0.0"
+
+[[package]]
+name = "glacier-imagecheck"
+version = "1.0.0"
+dependencies = [
+ "glacier-boot",
+]
 
 [[package]]
 name = "glacier-kernel"
-version = "0.0.0"
+version = "1.0.0"
+dependencies = [
+ "glacier-boot",
+]

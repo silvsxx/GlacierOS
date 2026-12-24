@@ -1,4 +1,4 @@
-# Glacier Kernel task runner (Epoch 0.0.0).
+# Glacier Kernel task runner (Fusion 1.0.0).
 #
 # This script is the single source of truth for host-side build and
 # verification tasks on Windows. The Makefile delegates to it.
@@ -67,7 +67,7 @@ function Invoke-Native {
 
 function Show-Help {
     @"
-Glacier Kernel task runner (Epoch 0.0.0 foundation; no bootable kernel yet)
+Glacier Kernel task runner (Fusion 1.0.0 boot & CPU foundation)
 
 USAGE
     scripts/glacier.ps1 <command> [-Boot]
@@ -78,16 +78,18 @@ COMMANDS
     doctor      Verify toolchain and environment (-Boot also requires GRUB/QEMU tools)
     fmt         Format the Rust workspace
     fmt-check   Check formatting without modifying files
-    check       cargo check for host tool and freestanding kernel crate
+    check       cargo check for host tools, boot library and freestanding kernel
     clippy      cargo clippy with warnings denied
-    test        Run host-side unit tests
+    test        Run host-side unit tests (glacier-doctor, glacier-boot)
     probes      Compile and inspect freestanding C++20 and assembly toolchain probes
-    build       Build host tool (release) and kernel crate (release, x86_64-unknown-none)
-    verify      Run the full Epoch 0.0.0 verification pipeline; log to build/reports/verify.log
+    build       Build host tools and kernel ELF; validate ELF/Multiboot2/symbols
+    verify      Full Fusion 1.0.0 host verification pipeline; log to build/reports/verify.log
     clean       Remove the build/ output directory
 
-NOT AVAILABLE IN EPOCH 0.0.0
-    iso, qemu, qemu-debug: the kernel is not bootable yet; these arrive in Epoch 0.1.0.
+NOT AVAILABLE ON THIS HOST
+    iso, qemu, qemu-debug: require grub-mkrescue, grub-file, xorriso and
+    qemu-system-x86_64, which are absent on the development host. QEMU boot
+    validation for Fusion 1.0.0 is BLOCKED until those tools are available.
 "@ | Write-Host
 }
 
@@ -106,39 +108,98 @@ function Invoke-FmtCheck {
 }
 
 function Invoke-Check {
+    Invoke-Native -Exe "cargo" -Arguments @("check", "-p", "glacier-boot") `
+        -Title "cargo check (boot library)"
     Invoke-Native -Exe "cargo" -Arguments @("check", "-p", "glacier-doctor") `
         -Title "cargo check (host tool: glacier-doctor)"
+    Invoke-Native -Exe "cargo" -Arguments @("check", "-p", "glacier-imagecheck") `
+        -Title "cargo check (host tool: glacier-imagecheck)"
     Invoke-Native -Exe "cargo" -Arguments @("check", "-p", "glacier-kernel", "--target", "x86_64-unknown-none") `
         -Title "cargo check (kernel: x86_64-unknown-none)"
 }
 
 function Invoke-Clippy {
-    Invoke-Native -Exe "cargo" -Arguments @("clippy", "-p", "glacier-doctor", "--all-targets", "--", "-D", "warnings") `
-        -Title "cargo clippy (host tool)"
+    Invoke-Native -Exe "cargo" -Arguments @("clippy", "-p", "glacier-boot", "-p", "glacier-doctor", "-p", "glacier-imagecheck", "--all-targets", "--", "-D", "warnings") `
+        -Title "cargo clippy (boot library + host tools)"
     Invoke-Native -Exe "cargo" -Arguments @("clippy", "-p", "glacier-kernel", "--target", "x86_64-unknown-none", "--", "-D", "warnings") `
         -Title "cargo clippy (kernel)"
 }
 
 function Invoke-Test {
-    Invoke-Native -Exe "cargo" -Arguments @("test", "-p", "glacier-doctor") -Title "host unit tests"
+    Invoke-Native -Exe "cargo" -Arguments @("test", "-p", "glacier-boot") -Title "host unit tests (glacier-boot)"
+    Invoke-Native -Exe "cargo" -Arguments @("test", "-p", "glacier-doctor") -Title "host unit tests (glacier-doctor)"
+    Invoke-Native -Exe "cargo" -Arguments @("test", "-p", "glacier-imagecheck") -Title "host unit tests (glacier-imagecheck)"
+}
+
+function Assert-KernelImage {
+    param(
+        [Parameter(Mandatory = $true)][string]$Elf
+    )
+
+    if (-not (Test-Path -Path $Elf -PathType Leaf)) {
+        throw "expected kernel ELF not found: $Elf"
+    }
+    $size = (Get-Item -Path $Elf).Length
+    if ($size -le 0) {
+        throw "kernel ELF is empty: $Elf"
+    }
+
+    Write-Host ""
+    Write-Host "== Kernel ELF inspection =="
+    $global:LASTEXITCODE = 0
+    $hdr = (& readelf -h $Elf | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw "readelf -h failed for $Elf" }
+    if ($hdr -notmatch "ELF64") { throw "kernel image is not ELF64: $Elf" }
+    if ($hdr -notmatch "EXEC") { throw "kernel image is not an EXEC executable: $Elf" }
+    if ($hdr -notmatch "X86-64") { throw "kernel image is not x86-64: $Elf" }
+
+    $global:LASTEXITCODE = 0
+    $secs = (& readelf -SW $Elf | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw "readelf -SW failed for $Elf" }
+    foreach ($section in @(".text", ".rodata", ".bss")) {
+        if ($secs -notmatch [regex]::Escape($section)) {
+            throw "required section $section not found in $Elf"
+        }
+    }
+
+    $global:LASTEXITCODE = 0
+    $syms = (& readelf -sW $Elf | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw "readelf -sW failed for $Elf" }
+    foreach ($symbol in @("_start32", "entry64", "glacier_kernel_main", "isr_stub_table")) {
+        if ($syms -notmatch ("(?m)\b" + [regex]::Escape($symbol) + "\b")) {
+            throw "required symbol $symbol not found in $Elf"
+        }
+    }
+    if ($syms -match "(?m)^[ \t]*\d+:[ \t]+\S+[ \t]+\S+[ \t]+\S+[ \t]+\S+[ \t]+\S+[ \t]+UND[ \t]+\S+") {
+        throw "kernel ELF has undefined symbols: $Elf"
+    }
+
+    $global:LASTEXITCODE = 0
+    $relocs = (& readelf -rW $Elf | Out-String)
+    if ($LASTEXITCODE -ne 0) { throw "readelf -rW failed for $Elf" }
+    if ($relocs -notmatch "There are no relocations") {
+        throw "kernel ELF still contains relocations (static image expected): $Elf"
+    }
+
+    $hash = (Get-FileHash -Path $Elf -Algorithm SHA256).Hash
+    Write-Host "kernel ELF: $Elf ($size bytes)"
+    Write-Host "kernel ELF SHA-256: $hash"
+
+    Invoke-Native -Exe "cargo" -Arguments @("run", "--quiet", "-p", "glacier-imagecheck", "--", $Elf) `
+        -Title "kernel image validation (ELF64 + Multiboot2)"
 }
 
 function Invoke-Build {
     Invoke-Native -Exe "cargo" -Arguments @("build", "-p", "glacier-doctor", "--release") `
-        -Title "cargo build (host tool, release)"
+        -Title "cargo build (host tool: glacier-doctor, release)"
+    Invoke-Native -Exe "cargo" -Arguments @("build", "-p", "glacier-imagecheck", "--release") `
+        -Title "cargo build (host tool: glacier-imagecheck, release)"
     Invoke-Native -Exe "cargo" -Arguments @("build", "-p", "glacier-kernel", "--target", "x86_64-unknown-none", "--release") `
-        -Title "cargo build (kernel crate, release, x86_64-unknown-none)"
+        -Title "cargo build (kernel ELF, release, x86_64-unknown-none)"
 
-    $rlib = Join-Path $BuildDir "cargo/x86_64-unknown-none/release/libglacier_kernel.rlib"
-    if (-not (Test-Path -Path $rlib -PathType Leaf)) {
-        throw "expected kernel artifact not found: $rlib"
-    }
-    $size = (Get-Item -Path $rlib).Length
-    if ($size -le 0) {
-        throw "kernel artifact is empty: $rlib"
-    }
-    Write-Host "kernel artifact: $rlib ($size bytes)"
-    Write-Host "NOTE: rlib only; no linked bootable ELF exists in Epoch 0.0.0."
+    $elf = Join-Path $BuildDir "cargo/x86_64-unknown-none/release/glacier-kernel"
+    Assert-KernelImage -Elf $elf
+    Write-Host "NOTE: build validates the static ELF/Multiboot2 image; QEMU boot validation is NOT performed."
 }
 
 function Invoke-Probes {
@@ -216,7 +277,7 @@ function Invoke-Verify {
         Invoke-Test
         Invoke-Build
         Invoke-Probes
-        $done = "VERIFY: PASSED"
+        $done = "VERIFY: PASSED (host-side Fusion 1.0.0; QEMU boot validation not performed)"
         Write-Host ""
         Write-Host $done
         Add-Content -Path $log -Value $done -Encoding UTF8

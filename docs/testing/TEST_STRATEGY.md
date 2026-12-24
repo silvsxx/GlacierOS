@@ -1,9 +1,12 @@
 # Glacier Kernel — Test Strategy
 
-- **Status:** Established in Epoch 0.0.0; host pipeline operational; boot/QEMU
-  layers planned from Epoch 0.1.0
+- **Status:** Established in Epoch 0.0.0; host pipeline operational for Fusion
+  1.0.0 (boot library, image checker, linked kernel ELF); QEMU boot layer
+  implemented as planned profiles only — **BLOCKED** on missing QEMU/GRUB/xorriso
+  tooling
 - **Related:** `TEST_MATRIX.md`, `TRACEABILITY.md` (in `docs/requirements/`),
-  `docs/architecture/BUILD_SYSTEM.md`, `ROADMAP.md`
+  `docs/architecture/BUILD_SYSTEM.md`, `docs/releases/FUSION_1.0.0.md`,
+  `ROADMAP.md`
 
 ## 1. Principles
 
@@ -22,11 +25,11 @@
 
 ## 2. Validation layers
 
-| Layer | Purpose | Epoch available | Current state |
+| Layer | Purpose | Fusion available | Current state |
 |---|---|---|---|
-| Host unit tests | Pure logic runnable with `std` on the host: parsers, alignment/range math, memory-map normalization, device matching, ELF validation helpers, toolchain verifier logic — never importing `std` into kernel crates | 0.0.0 (tooling); kernel-logic tests from 0.1.0 | Operational: `cargo test -p glacier-doctor` (6 tests) |
-| Freestanding checks | Compile kernel crate for `x86_64-unknown-none`; inspect linked ELF sections/symbols/entry; verify Multiboot2 header; no hosted runtime symbols | 0.0.0 for crate + C++/asm probes; kernel ELF from 0.1.0 | Crate rlib builds; C++20/asm probe objects inspected via `readelf`; no linked kernel ELF yet |
-| QEMU integration | Boot via GRUB ISO, serial/debugcon log capture, timer/exception/memory/device behavior, SMP vCPUs, memory sizes | 0.1.0+ | Not run — QEMU/GRUB tooling missing on host (`BLOCKED`) |
+| Host unit tests | Pure logic runnable with `std` on the host: parsers, alignment/range math, memory-map normalization, device matching, ELF validation helpers, toolchain verifier logic — never importing `std` into kernel crates | pre-Fusion (tooling); Fusion 1.0.0 (boot logic) | Operational: `glacier-boot` 27 tests, `glacier-doctor` 6 tests, `glacier-imagecheck` 0 tests (CLI exercised by `build`) |
+| Freestanding checks | Compile kernel crate for `x86_64-unknown-none`; inspect linked ELF sections/symbols/entry; verify Multiboot2 header; no hosted runtime symbols | pre-Fusion (probes); Fusion 1.0.0 (kernel ELF) | Linked kernel ELF (`glacier-kernel`, 34,184 bytes) built; `readelf` audit and `glacier-imagecheck` pass; C++20/asm probes inspected; no GRUB/QEMU boot yet |
+| QEMU integration | Boot via GRUB ISO, serial/debugcon log capture, timer/exception/memory/device behavior, SMP vCPUs, memory sizes | Fusion 1.0.0+ | **BLOCKED** — QEMU/GRUB/xorriso tooling missing on host; not run |
 | Physical hardware | Real machine validation, part of a separate post-1.0.0 campaign | Post-1.0.0 | Not applicable / none claimed |
 
 ## 3. Host pipeline (current)
@@ -36,23 +39,27 @@ to `build/reports/verify.log`:
 
 1. `doctor` — toolchain/target/boot-tool availability check (`glacier-doctor`);
 2. `fmt-check` — `cargo fmt --all -- --check`;
-3. `check` — `cargo check` for `glacier-doctor` and `glacier-kernel`
-   (`--target x86_64-unknown-none`);
-4. `clippy` — clippy with `-D warnings` for both;
-5. `test` — host unit tests (`cargo test -p glacier-doctor`);
-6. `build` — release build of host tool and kernel crate; asserts the rlib
-   exists and is non-empty;
+3. `check` — `cargo check` for `glacier-boot`, `glacier-doctor`,
+   `glacier-imagecheck` and `glacier-kernel` (`--target x86_64-unknown-none`);
+4. `clippy` — clippy with `-D warnings` for all workspace members;
+5. `test` — host unit tests (`glacier-boot`, `glacier-doctor`,
+   `glacier-imagecheck`);
+6. `build` — release build of host tools and kernel binary/ELF; `readelf`
+   audit of ELF type/machine/entry/sections/symbols/relocations and
+   `glacier-imagecheck` validation of the Multiboot2 header/load segments;
 7. `probes` — compiles `tests/toolchain/cpp_probe.cpp` and `asm_probe.S` with
    `--target=x86_64-unknown-none-elf` and asserts ELF64 x86-64, no undefined
    C++ symbols, no `.init_array`/`.ctors`/`.dtors`, and presence of
    `glacier_asm_probe`.
 
 The kernel crate has `test = false`/`doctest = false`: it is `no_std` and not
-testable on the host. Kernel logic intended for host tests will be placed in
-host-testable crates/modules when introduced (from Epoch 0.1.0, starting with the
-Multiboot2 parser).
+testable on the host. Host-testable kernel logic lives in `lib/glacier-boot`
+(validated Multiboot2 parser, memory-map summary, CPU policy, ELF/Multiboot2
+header validation). `verify` ends with
+`VERIFY: PASSED (host-side Fusion 1.0.0; QEMU boot validation not performed)`
+and never counts host tests as boot evidence.
 
-## 4. QEMU testing (planned, Epoch 0.1.0+)
+## 4. QEMU testing (planned, Fusion 1.0.0+; currently BLOCKED)
 
 Each run must save under `build/qemu/<test-id>/` (or `build/reports/`):
 
@@ -64,18 +71,22 @@ Each run must save under `build/qemu/<test-id>/` (or `build/reports/`):
 - result classification: `PASS`, `FAIL`, `TIMEOUT`, `TRIPLE_FAULT`, `PANIC`,
   `BLOCKED` (with reason), and a one-line observation.
 
-Minimum success for the Epoch 0.1.0 boot smoke test is a serial/debugcon log
-showing: entry magic accepted, boot info validated, long mode reached, stack
-valid, boot message printed, controlled idle marker; and QEMU exiting/halting
-according to the test definition (not merely staying alive until timeout).
+Minimum success for the Fusion 1.0.0 boot smoke test is a serial/debugcon log
+showing the expected markers `GLACIER_BOOT_MAGIC_OK`, `GLACIER_BOOTINFO_OK`,
+`GLACIER_MEMMAP_OK`, `GLACIER_CPU_OK`, `GLACIER_GDT_OK`, `GLACIER_IDT_OK`,
+`GLACIER_PIC_OK`, `GLACIER_PIT_CONFIGURED`, `GLACIER_BOOT_OK`,
+`GLACIER_IDLE_BEGIN`, and `GLACIER_PIT_OK ticks=...` / periodic
+`GLACIER_HEARTBEAT ticks=...`; and QEMU exiting/halting according to the test
+definition (not merely staying alive until timeout).
 
-Profiles start at 1 vCPU; multi-vCPU from SMP (0.7.0); different resolutions
-only when framebuffer support exists.
+Profiles start at 1 vCPU; multi-vCPU from SMP (Fusion 3.0.0); different
+resolutions only when framebuffer support exists.
 
 ## 5. CI
 
-No CI provider/remote exists yet. The `verify` pipeline is structured to map to
-CI jobs. If a CI runner cannot run QEMU, the QEMU job must be marked
+No CI provider is configured yet (the repository has an `origin/aurora`
+remote, but no CI workflow exists). The `verify` pipeline is structured to map
+to CI jobs. If a CI runner cannot run QEMU, the QEMU job must be marked
 skipped-with-reason; it must never be simulated as passing. Cache policy (when
 CI is added): keys include toolchain and configuration; cache must not mask
 missing dependencies; a full clean build must be validated periodically.

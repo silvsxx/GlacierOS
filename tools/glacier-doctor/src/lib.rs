@@ -3,7 +3,7 @@
 //! Module:
 //! Purpose: describe which external tools the project needs, classify how
 //!          critical each tool is, and evaluate probe results consistently.
-//! Epoch: 0.0.0
+//! Version: 0.0.0 (initial), updated for Fusion 1.0.0 tool descriptions
 //! Status: IMPLEMENTED
 //! Owner: Glacier Kernel maintainer
 //! Public API: [`TOOLS`], [`RUST_KERNEL_TARGET`], [`Need`], [`ToolSpec`],
@@ -26,9 +26,10 @@ pub const RUST_KERNEL_TARGET: &str = "x86_64-unknown-none";
 /// How strongly the Epoch 0.0.0 workflow depends on a tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Need {
-    /// Needed for the Epoch 0.0.0 check/build/verify workflow.
+    /// Needed for the host check/build/verify workflow.
     Required,
-    /// Not needed until the GRUB/Multiboot2 boot Epoch (0.1.0).
+    /// Needed for GRUB/Multiboot2/QEMU boot validation (Fusion 1.0.0);
+    /// missing tools block boot validation but not host-side verification.
     BootEpoch,
     /// Useful for development but not required by the verification workflow.
     Optional,
@@ -119,28 +120,28 @@ pub const TOOLS: &[ToolSpec] = &[
         args: &["--version"],
         label: "qemu-system-x86_64",
         need: Need::BootEpoch,
-        purpose: "QEMU boot validation (Epoch 0.1.0)",
+        purpose: "QEMU boot validation (Fusion 1.0.0)",
     },
     ToolSpec {
         command: "grub-mkrescue",
         args: &["--version"],
         label: "grub-mkrescue",
         need: Need::BootEpoch,
-        purpose: "builds the GRUB 2 test ISO (Epoch 0.1.0)",
+        purpose: "builds the GRUB 2 test ISO (Fusion 1.0.0)",
     },
     ToolSpec {
         command: "grub-file",
         args: &["--version"],
         label: "grub-file",
         need: Need::BootEpoch,
-        purpose: "validates the Multiboot2 header (Epoch 0.1.0)",
+        purpose: "validates the Multiboot2 header (Fusion 1.0.0)",
     },
     ToolSpec {
         command: "xorriso",
         args: &["-version"],
         label: "xorriso",
         need: Need::BootEpoch,
-        purpose: "ISO 9660 image creation backend for grub-mkrescue (Epoch 0.1.0)",
+        purpose: "ISO 9660 image creation backend for grub-mkrescue (Fusion 1.0.0)",
     },
 ];
 

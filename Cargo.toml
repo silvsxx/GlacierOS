@@ -4,18 +4,21 @@
 # kernel crate. See docs/architecture/BUILD_SYSTEM.md and
 # docs/decisions/ADR-0002-language-boundaries.md.
 #
-# Epoch 0.0.0 contains no bootable kernel: glacier-kernel is a minimal
-# freestanding scaffold that proves the target/toolchain configuration only.
+# Epoch 0.0.0 shipped the foundation; Fusion 1.0.0 adds the real Multiboot2
+# boot image (core/kernel), the pure boot library (lib/glacier-boot) and the
+# host-side image checker (tools/glacier-imagecheck).
 
 [workspace]
 resolver = "3"
 members = [
     "core/kernel",
+    "lib/glacier-boot",
     "tools/glacier-doctor",
+    "tools/glacier-imagecheck",
 ]
 
 [workspace.package]
-version = "0.0.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.95"
 license = "GPL-3.0-only"

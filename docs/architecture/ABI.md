@@ -1,7 +1,7 @@
 # Glacier Kernel — ABI Specification (Rust ↔ C++ / Assembly / C)
 
-- **Status:** DESIGNED (rules accepted; no shared symbol exists yet)
-- **Epoch:** 0.0.0
+- **Status:** DESIGNED (rules accepted); first internal assembly -> Rust entry `glacier_kernel_main` exists in Fusion 1.0.0; no exported C ABI symbol yet
+- **Releases:** 0.0.0 (design) / Fusion 1.0.0 (internal entry boundary)
 - **Related:** ADR-0002, `docs/architecture/BUILD_SYSTEM.md`
 
 ## 1. Scope
@@ -11,7 +11,7 @@ different languages meets:
 
 - Rust ↔ C++20 freestanding (`extern "C"` boundary);
 - Rust/C++ ↔ x86_64 assembly routines;
-- kernel ↔ future user mode (syscall ABI — designed in Epoch 0.8.0, not here).
+- kernel ↔ future user mode (syscall ABI — designed in Fusion 4.0.0, not here).
 
 It applies on top of the platform calling convention: **System V AMD64 ABI**
 for x86_64 kernel code (integer args in `rdi, rsi, rdx, rcx, r8, r9`, return in
@@ -58,7 +58,8 @@ All fallible C ABI functions return a documented 32-bit status code and write
 outputs through caller-provided, validated out-parameters.
 
 Proposed stable numeric space (final values fixed when the first C ABI
-function is declared in Epoch 0.1.0; until then the names are normative):
+function is declared; Fusion 1.0.0 has no C ABI function yet, so the names
+remain normative):
 
 | Name | Meaning |
 |---|---|
@@ -117,13 +118,16 @@ Behavioral rules:
 
 ## 6. Shared API registry
 
-No C ABI symbol exists in Epoch 0.0.0. The table is the registry to be filled
-starting in Epoch 0.1.0 (first likely candidates: early serial logging write
-from Rust to an arch ASM backend, then boot handoff entry).
+No exported C ABI symbol exists in Fusion 1.0.0. The first assembly -> Rust
+boundary is the internal kernel entry `glacier_kernel_main(magic: u32,
+boot_info_phys: u32)` called from `entry64` in `core/kernel/src/asm.rs`
+(`extern "C"`, SysV AMD64, stack 16-byte aligned by the trampoline). It is an
+internal boot handoff, not a stable public C ABI. The table is the registry for
+future C ABI symbols.
 
-| Symbol | C signature | Version | Return codes | Ownership | Context / thread-safety | Epoch |
+| Symbol | C signature | Version | Return codes | Ownership | Context / thread-safety | Fusion |
 |---|---|---|---|---|---|---|
-| *(none yet)* | — | — | — | — | — | — |
+| `glacier_kernel_main` (internal, assembly -> Rust) | `void glacier_kernel_main(uint32_t magic, uint32_t boot_info_phys)` | 1.0.0 (not a public ABI) | noreturn (idle/halt) | inputs by value; boot info pointer validated by `glacier-boot` | single-core ring 0, interrupts disabled at entry | 1.0.0 |
 
 ## 7. Unsafe-code audit requirements (Rust side)
 

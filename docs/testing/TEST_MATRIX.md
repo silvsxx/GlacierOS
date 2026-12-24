@@ -4,83 +4,93 @@
   executable. Only statuses backed by executed commands are listed as passed.
 - **Status vocabulary:** `PASSED`, `FAILED`, `NOT RUN`, `BLOCKED` (with reason),
   `NOT APPLICABLE`.
-- **Evidence base for Epoch 0.0.0:** `docs/releases/EPOCH_0.0.0.md` §"Tests
+- **Evidence base for Fusion 1.0.0:** `docs/releases/FUSION_1.0.0.md` §"Tests
   Executed" (from `scripts/glacier.ps1 verify`, log `build/reports/verify.log`,
-  2026-12-23).
+  2026-12-23; kernel ELF SHA-256
+  `947958B801E9F9FD8A5B5E4972781824927BE7B039D84772BFEB50A32ABB6FCE`).
+  Epoch 0.0.0 evidence remains in `docs/releases/EPOCH_0.0.0.md`.
 - **Host environment for executed checks:** Windows, Rust 1.95.0
   (`x86_64-unknown-none`), LLVM-MinGW clang 23.1.4, GNU Make 4.4.1, Git
   2.55.0.windows.3. QEMU/GRUB/xorriso unavailable (boot tests blocked).
+- **Status note:** "PASSED (host)" means a host-side unit, build, or static
+  inspection ran and passed; it does **not** satisfy any runtime/QEMU/boot
+  requirement. Fusion 1.0.0 is incomplete until boot tests marked BLOCKED
+  execute.
 
 ## Quality and release (`QA-*`)
 
 | Test ID | Description | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| QA-001 | Format check | Workspace | Tools installed; host | `scripts/glacier.ps1 fmt-check` | No formatting diff | PASSED | EPOCH_0.0.0 report; verify.log |
-| QA-002 | Clippy/check | Workspace | Tools installed; host | `scripts/glacier.ps1 check` + `clippy` | No errors; warnings denied | PASSED | EPOCH_0.0.0 report; verify.log |
-| QA-003 | Host unit tests | glacier-doctor | Tools installed; host | `scripts/glacier.ps1 test` | All unit tests pass (6/6) | PASSED | EPOCH_0.0.0 report; verify.log |
-| QA-004 | Freestanding build | glacier-kernel | Target `x86_64-unknown-none` | `scripts/glacier.ps1 build` | Kernel crate compiles (rlib). Linked ELF is deferred to Epoch 0.1.0 | PARTIAL (rlib BUILT; no ELF yet) | EPOCH_0.0.0 report; build artifact `libglacier_kernel.rlib` |
-| QA-005 | ELF inspection | Toolchain probes | clang/readelf present | `scripts/glacier.ps1 probes` | C++/asm objects are ELF64 x86-64, self-contained. Kernel ELF inspection deferred to 0.1.0 | PASSED (probes); kernel ELF NOT APPLICABLE | EPOCH_0.0.0 report; verify.log |
-| QA-006 | GRUB validation | Boot image | `grub-file` installed; built kernel ELF | `grub-file --is-x86-multiboot2 ...` | Header recognized | BLOCKED — `grub-file` missing, no ELF yet (Epoch 0.1.0) | REWRITE_AUDIT §5 |
-| QA-007 | QEMU boot | Boot image | QEMU/GRUB installed | QEMU profile `qemu-minimal` | Boot log evidence | BLOCKED — QEMU/GRUB missing (Epoch 0.1.0) | REWRITE_AUDIT §5 |
-| QA-008 | QEMU timeout classification | Test harness | QEMU installed | Run harness with forced timeout | Classified `TIMEOUT`, not success | NOT RUN (Epoch 0.1.0) | — |
-| QA-009 | Dependency audit | Workspace | Host | Inspect Cargo.toml/lock, UPSTREAM_SOURCES | Zero third-party crates; provenance recorded | PASSED | EPOCH_0.0.0 report; `UPSTREAM_SOURCES.md` |
-| QA-010 | Git diff review | Repository | Git repo | `git status` / `git diff` review | No unexpected changes | PASSED | EPOCH_0.0.0 report §Git |
-| QA-011 | Secret scan | Repository | Git repo | Search for credentials/tokens/.env | No secrets committed | PASSED (greenfield; no secrets) | EPOCH_0.0.0 report §Security Notes |
+| QA-001 | Format check | Workspace | Tools installed; host | `scripts/glacier.ps1 fmt-check` | No formatting diff | PASSED | FUSION_1.0.0 report; verify.log |
+| QA-002 | Clippy/check | Workspace | Tools installed; host | `scripts/glacier.ps1 check` + `clippy` | No errors; warnings denied | PASSED | FUSION_1.0.0 report; verify.log |
+| QA-003 | Host unit tests | glacier-boot, glacier-doctor, glacier-imagecheck | Tools installed; host | `scripts/glacier.ps1 test` | All unit tests pass (27 + 6 + 0) | PASSED | FUSION_1.0.0 report; verify.log |
+| QA-004 | Freestanding build | glacier-kernel | Target `x86_64-unknown-none` | `scripts/glacier.ps1 build` | Linked ELF64 kernel image builds cleanly | PASSED (built; not booted) | FUSION_1.0.0 report; ELF 34,184 bytes; SHA-256 `947958B8...6FCE` |
+| QA-005 | ELF inspection | Toolchain probes and kernel ELF | clang/readelf present | `scripts/glacier.ps1 probes` + `build` | Probes ELF64 self-contained; kernel ELF64 EXEC x86_64, required sections/symbols, no UND symbols, no relocations | PASSED (host) | FUSION_1.0.0 report; verify.log |
+| QA-006 | GRUB validation | Boot image | `grub-file` installed; built kernel ELF | `grub-file --is-x86-multiboot2 ...` | Header recognized | BLOCKED — `grub-file` missing | REWRITE_AUDIT §5; FUSION_1.0.0 report §5 |
+| QA-007 | QEMU boot | Boot image | QEMU/GRUB installed | QEMU profile `qemu-minimal` | Boot log evidence | BLOCKED — QEMU/GRUB/xorriso missing | REWRITE_AUDIT §5; FUSION_1.0.0 report §5 |
+| QA-008 | QEMU timeout classification | Test harness | QEMU installed | Run harness with forced timeout | Classified `TIMEOUT`, not success | NOT RUN — harness/QEMU absent | — |
+| QA-009 | Dependency audit | Workspace | Host | Inspect Cargo.toml/lock, UPSTREAM_SOURCES | Zero third-party crates; provenance recorded | PASSED | FUSION_1.0.0 report; `UPSTREAM_SOURCES.md` |
+| QA-010 | Git diff review | Repository | Git repo | `git status` / `git diff` review | No unexpected changes | PASSED | FUSION_1.0.0 report §Git |
+| QA-011 | Secret scan | Repository | Git repo | Search for credentials/tokens/.env | No secrets committed | PASSED | FUSION_1.0.0 report §Security Notes |
 | QA-012 | Reproducibility | Workspace | Clean host build | Two clean builds compared | Same outputs (policy defined) | NOT RUN (single build executed; policy to be defined) | — |
-| QA-013 | Release notes | Release | Release exists | Review release docs | Correct notes | NOT APPLICABLE (no release at 0.0.0) | — |
-| QA-014 | Version consistency | Workspace | Host | Compare Cargo.toml, workspace, docs, changelog | `0.0.0` consistent | PASSED | EPOCH_0.0.0 report |
+| QA-013 | Release notes | Release | Release exists | Review release docs | Correct notes | NOT APPLICABLE — no release/tag; `FUSION_1.0.0.md` is an incomplete-status report | FUSION_1.0.0 report |
+| QA-014 | Version consistency | Workspace | Host | Compare Cargo.toml, workspace, docs, changelog | `1.0.0` consistent (in development, not released) | PASSED | FUSION_1.0.0 report; `VERSIONING.md` |
 | QA-015 | Tag authorization | Git | Maintainer authorization | Tag creation | Tag only with authorization | NOT APPLICABLE (no tag created or authorized) | — |
+| QA-016 | Boot library unit tests | glacier-boot (parser, CPU policy, ELF) | Host | `cargo test -p glacier-boot` | 27/27 tests pass | PASSED | FUSION_1.0.0 report §4 |
+| QA-017 | Kernel image validation | glacier-imagecheck | Built kernel ELF | `cargo run -p glacier-imagecheck -- <ELF>` | ELF64 EXEC, load segments, Multiboot2 header offset/alignment/checksum valid | PASSED (host) | FUSION_1.0.0 report §4 |
+| QA-018 | Entry/stub disassembly inspection | core/kernel assembly | LLVM `objdump`; built ELF | Disassemble `_start32`, `entry64`, ISR stubs/table, loaders | 32-bit entry and 64-bit code in intended modes; frame layout consistent | PASSED (static inspection); runtime NOT RUN | `build/reports/kernel-disasm.txt`, `kernel-entry32-disasm.txt` |
+| QA-019 | Fusion release/versioning policy docs | docs/releases | Host | Review `FUSION_ROADMAP.md`, `VERSIONING.md`, `PATCH_POLICY.md` | Policies recorded, no auto tag | PASSED (docs) | `docs/releases/*` |
 
-## Boot (`BOOT-*`) — Epoch 0.1.0, not implemented yet
-
-| Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
-|---|---|---|---|---|---|---|---|
-| BOOT-001 | GRUB finds image | GRUB/ISO | Test ISO built; QEMU | `qemu-minimal` boot | GRUB menu/entry recognized | NOT RUN | — |
-| BOOT-002 | ELF valid | Kernel ELF | Built ELF + GRUB | QEMU boot | Image loaded | NOT RUN | — |
-| BOOT-003 | Multiboot2 header valid | ELF/header | Built ELF | `readelf`/header checker/`grub-file` | Header detected and valid | NOT RUN | — |
-| BOOT-004 | Header absent | Build pipeline | Negative build fixture | Build/verify | Build rejected | NOT RUN | — |
-| BOOT-005 | Wrong entry magic | Entry code | QEMU/host unit | Synthetic entry state | Kernel rejects entry, controlled diagnostic/halt | NOT RUN | — |
-| BOOT-006 | Boot info null | Parser | Host unit | Synthetic boot info | Controlled rejection | NOT RUN | — |
-| BOOT-007 | Truncated tag | Parser | Host unit | Synthetic boot info | Parser rejects | NOT RUN | — |
-| BOOT-008 | Impossible tag size | Parser | Host unit | Synthetic boot info | Parser rejects (no overflow/loop) | NOT RUN | — |
-| BOOT-009 | Unknown tag | Parser | Host unit | Synthetic boot info | Ignored/logged per spec | NOT RUN | — |
-| BOOT-010 | Missing terminator | Parser | Host unit | Synthetic boot info | Parser rejects | NOT RUN | — |
-| BOOT-011 | Empty memory map | Parser/boot | Host unit / QEMU | Synthetic/observed map | No usable RAM assumed; controlled result | NOT RUN | — |
-| BOOT-012 | Optional module absent | Parser/boot | QEMU no modules | Boot | Boot continues | NOT RUN | — |
-| BOOT-013 | Framebuffer absent | Parser/boot | QEMU serial-only | Boot | Serial path works | NOT RUN | — |
-| BOOT-014 | Empty command line | Parser/boot | QEMU no cmdline | Boot | Documented defaults applied | NOT RUN | — |
-| BOOT-015 | Misaligned boot info | Parser | Host unit | Synthetic misaligned ptr | Rejected | NOT RUN | — |
-| BOOT-016 | Inadequate stack | Entry setup | QEMU/static review | Entry test | Fails before calling Rust (or static guarantee) | NOT RUN | — |
-| BOOT-017 | Missing required CPU feature | CPU init | QEMU CPU profile lacking feature | Boot | Clear controlled rejection | NOT RUN | — |
-| BOOT-018 | QEMU timeout | Harness | QEMU | Forced timeout | Classified timeout, not success | NOT RUN | — |
-| BOOT-019 | Triple fault | Harness/QEMU | Fault injection | QEMU `-no-reboot` run | Test fails, log preserved | NOT RUN | — |
-| BOOT-020 | Expected idle | Boot smoke | QEMU | Boot to idle marker | Explicit success criterion met | NOT RUN | — |
-
-## CPU and exceptions (`CPU-*`) — Epoch 0.2.0
+## Boot (`BOOT-*`) — Fusion 1.0.0 (host-validated where noted; runtime BLOCKED)
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| CPU-001 | CPUID available | CPU init | QEMU | Boot | Features recorded in log | NOT RUN | — |
-| CPU-002 | Required feature missing | CPU init | QEMU restricted CPU | Boot | Clear controlled rejection | NOT RUN | — |
-| CPU-003 | Optional feature missing | CPU init | QEMU restricted CPU | Boot | Fallback works | NOT RUN | — |
-| CPU-004 | GDT loaded | GDT | QEMU | Boot/self-check | State validated | NOT RUN | — |
-| CPU-005 | IDT loaded | IDT | QEMU | Boot/self-check | Vectors installed | NOT RUN | — |
-| CPU-006 | Controlled breakpoint | Exceptions | QEMU test build | `int3` test | Handler logs context | NOT RUN | — |
-| CPU-007 | Invalid opcode test | Exceptions | QEMU test build | `ud2` test | Exception recognized/diagnosed | NOT RUN | — |
-| CPU-008 | Page fault test | Exceptions | QEMU test build | Unmapped access | Error code interpreted | NOT RUN | — |
-| CPU-009 | Missing handler | Exceptions | QEMU test build | Unhandled vector | Fatal policy/diagnostic | NOT RUN | — |
-| CPU-010 | Exception stack | Exceptions | QEMU test build | Fault test | Context preserved | NOT RUN | — |
-| CPU-011 | TSS configured | TSS | QEMU | Boot/self-check | Fields validated | NOT RUN | — |
+| BOOT-001 | GRUB finds image | GRUB/ISO | Test ISO built; QEMU | `qemu-minimal` boot | GRUB menu/entry recognized | BLOCKED — GRUB/QEMU/xorriso missing | FUSION_1.0.0 report §5 |
+| BOOT-002 | ELF valid | Kernel ELF | Built ELF + GRUB | Host `readelf`/imagecheck; QEMU boot | ELF64 EXEC x86_64, loadable segments valid; image loaded by GRUB | PASSED (host ELF validation); QEMU load NOT RUN | FUSION_1.0.0 report §4 |
+| BOOT-003 | Multiboot2 header valid | ELF/header | Built ELF | `glacier-imagecheck` + `glacier-boot::elf`; `grub-file` | Header detected and valid | PASSED (host checks: offset `0x1000`, len 24, aligned, checksum valid); `grub-file` BLOCKED | FUSION_1.0.0 report §4 |
+| BOOT-004 | Header absent / corrupt | Build pipeline + parser | Host unit / negative fixture | `glacier-boot` ELF test; negative build fixture | Missing/corrupt header rejected | PASSED (host unit: `multiboot2_header_must_be_aligned_in_bounds_and_valid`); negative build fixture NOT RUN | `lib/glacier-boot/src/elf.rs` tests |
+| BOOT-005 | Wrong entry magic | Entry code / parser | Host unit; QEMU/host runtime | `magic_and_pointer_validation`; synthetic entry state | Kernel rejects, controlled diagnostic/halt | PASSED (host unit `validate_boot_magic`); QEMU NOT RUN | `lib/glacier-boot/src/multiboot2.rs` tests |
+| BOOT-006 | Boot info null | Parser | Host unit | Synthetic boot info | Controlled rejection | PASSED (host unit) | `magic_and_pointer_validation` |
+| BOOT-007 | Truncated tag | Parser | Host unit | Synthetic boot info | Parser rejects | PASSED (host unit) | `tag_size_and_terminator_validation`, `total_size_errors` |
+| BOOT-008 | Impossible tag size | Parser | Host unit | Synthetic boot info | Parser rejects (no overflow/loop) | PASSED (host unit) | `tag_size_and_terminator_validation`, `total_size_errors` |
+| BOOT-009 | Unknown tag | Parser | Host unit | Synthetic boot info | Ignored/logged per spec | PASSED (host unit) | `unknown_tag_is_ignored_per_spec` |
+| BOOT-010 | Missing terminator | Parser | Host unit | Synthetic boot info | Parser rejects | PASSED (host unit) | `tag_size_and_terminator_validation` |
+| BOOT-011 | Empty memory map | Parser/boot | Host unit / QEMU | Synthetic/observed map | No usable RAM assumed; controlled result | PASSED (host unit parse/summarize empty map); QEMU NOT RUN | `empty_memory_map_is_parseable_but_has_no_usable_memory` |
+| BOOT-012 | Optional module absent | Parser/boot | Host unit / QEMU | No modules; module validation test | Boot continues, modules counted correctly | PASSED (host unit parser); QEMU NOT RUN | `modules_are_validated_and_counted` |
+| BOOT-013 | Framebuffer absent | Parser/boot | Host unit / QEMU serial-only | No fb; serial path | Parser accepts absence; serial works at runtime | PASSED (host parser/framebuffer validation); QEMU NOT RUN | `framebuffer_tag_is_validated`, `minimal_boot_info_parses` |
+| BOOT-014 | Empty command line | Parser/boot | Host unit / QEMU | No cmdline; string tests | Documented defaults applied | PASSED (host parser); QEMU NOT RUN | `strings_are_bounded_and_utf8`, `minimal_boot_info_parses` |
+| BOOT-015 | Misaligned boot info | Parser | Host unit | Synthetic misaligned ptr | Rejected | PASSED (host unit) | `magic_and_pointer_validation` |
+| BOOT-016 | Inadequate stack | Entry setup | Static review / QEMU | Entry test | Fails before calling Rust (or static guarantee) | NOT RUN (static inspection only: 32 KiB boot stack + 8 KiB double-fault IST1 stack in `.bss`) | `core/kernel/src/asm.rs`, `arch.rs` |
+| BOOT-017 | Missing required CPU feature | CPU init | Host unit / QEMU restricted CPU | Policy test; boot | Clear controlled rejection | PASSED (host unit `long_mode_is_required`); QEMU NOT RUN | `lib/glacier-boot/src/cpu.rs` tests |
+| BOOT-018 | QEMU timeout | Harness | QEMU | Forced timeout | Classified timeout, not success | BLOCKED — no QEMU/harness | FUSION_1.0.0 report §5 |
+| BOOT-019 | Triple fault | Harness/QEMU | Fault injection | QEMU `-no-reboot` run | Test fails, log preserved | BLOCKED — no QEMU | FUSION_1.0.0 report §5 |
+| BOOT-020 | Expected idle | Boot smoke | QEMU | Boot to `GLACIER_IDLE_BEGIN`/PIT markers | Explicit success criterion met | BLOCKED — no QEMU/GRUB | FUSION_1.0.0 report §5 |
+
+## CPU and exceptions (`CPU-*`) — Fusion 1.0.0 (runtime blocked on QEMU)
+
+| Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
+|---|---|---|---|---|---|---|---|
+| CPU-001 | CPUID available | CPU init | Host unit / QEMU | Policy test; boot | Features recorded in log | PASSED (host policy tests); QEMU logging NOT RUN | `cpu.rs` tests; `FUSION_1.0.0.md` |
+| CPU-002 | Required feature missing | CPU init | Host unit / QEMU restricted CPU | Policy test; boot | Clear controlled rejection | PASSED (host unit); QEMU NOT RUN | `long_mode_is_required`, `missing_extended_leaf_is_rejected_before_feature_checks` |
+| CPU-003 | Optional feature missing | CPU init | Host unit / QEMU restricted CPU | Policy test; boot | Fallback works | PASSED (host unit optional features accepted); QEMU NOT RUN | `host_like_cpu_is_accepted`, `leaf_one_feature_bits_require_leaf_one` |
+| CPU-004 | GDT loaded | GDT | QEMU | Boot/self-check | State validated | NOT RUN (implemented and built; runtime blocked) | `core/kernel/src/arch.rs`, `asm.rs` |
+| CPU-005 | IDT loaded | IDT | QEMU | Boot/self-check | Vectors installed | NOT RUN (implemented and built; runtime blocked) | `core/kernel/src/arch.rs`, `asm.rs` |
+| CPU-006 | Controlled breakpoint | Exceptions | QEMU test build | `int3` test | Handler logs context | NOT RUN (fatal exception path implemented; runtime blocked) | `arch.rs` |
+| CPU-007 | Invalid opcode test | Exceptions | QEMU test build | `ud2` test | Exception recognized/diagnosed | NOT RUN (fatal exception path implemented; runtime blocked) | `arch.rs` |
+| CPU-008 | Page fault test | Exceptions | QEMU test build | Unmapped access | Error code interpreted | NOT RUN (CR2/error code logging implemented; runtime blocked) | `arch.rs` |
+| CPU-009 | Missing handler | Exceptions | QEMU test build | Unhandled vector | Fatal policy/diagnostic | NOT RUN (vectors 0..47 populated, rest not present; runtime blocked) | `arch.rs` |
+| CPU-010 | Exception stack | Exceptions | QEMU test build | Fault test | Context preserved | NOT RUN (frame save/restore and 16-byte call alignment implemented; static inspection only) | `asm.rs`, `arch.rs` |
+| CPU-011 | TSS configured | TSS | QEMU | Boot/self-check | Fields validated | NOT RUN (TSS + IST1 written; runtime blocked) | `arch.rs` |
 | CPU-012 | Invalid selectors | GDT | QEMU test build | Load invalid selector | Controlled failure | NOT RUN | — |
-| CPU-013 | Panic in early boot | Panic path | QEMU test build | Trigger panic | Minimal diagnostic | NOT RUN | — |
+| CPU-013 | Panic in early boot | Panic path | QEMU test build | Trigger panic | Minimal diagnostic | NOT RUN (handler implemented and linked; runtime blocked) | `core/kernel/src/main.rs` |
 | CPU-014 | Recursive panic | Panic path | QEMU test build | Recursive fault | No infinite loop | NOT RUN | — |
-| CPU-015 | NX detected before use | CPU init | QEMU | Boot | NX capability logged/used only if present | NOT RUN | — |
+| CPU-015 | NX detected before use | CPU init | Host unit / QEMU | Boot | NX capability logged/used only if present | NOT RUN (optional feature reporting implemented; bootstrap map has no NX) | `cpu.rs`, `arch.rs` |
 
-## Memory (`MM-*`) — Epoch 0.4.0 (parser pieces in 0.1.0)
+## Memory (`MM-*`) — Fusion 2.0.0 (only parser/summary pieces in Fusion 1.0.0)
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| MM-001 | Normal memory map | Boot memory | Host unit | Normalize synthetic map | Regions normalized | NOT RUN | — |
+| MM-001 | Normal memory map | Boot memory | Host unit | Normalize synthetic map | Regions normalized | PASSED (host summary/normalization test only; no allocator) | `memory_map_parses_and_normalizes`, `FUSION_1.0.0.md` |
 | MM-002 | Reserved region | PMM | Host unit | Allocate over reserved | Never allocated | NOT RUN | — |
 | MM-003 | Kernel region | Boot memory/PMM | Host unit/QEMU | Normalize map incl. kernel | Remains reserved | NOT RUN | — |
 | MM-004 | Module region | Boot memory/PMM | Host unit | Module range reserved | Reserved while used | NOT RUN | — |
@@ -105,7 +115,7 @@
 | MM-023 | Cache attributes | VMM/HAL | QEMU | Map device vs RAM | Policy applied | NOT RUN | — |
 | MM-024 | Page-table alloc failure | VMM | Host/QEMU fault injection | Fail mid-map | No partial mapping; rollback | NOT RUN | — |
 
-## Interrupts and timers (`IRQ-*`, `TIME-*`) — Epoch 0.3.0
+## Interrupts and timers (`IRQ-*`, `TIME-*`) — Fusion 1.0.0 baseline (runtime blocked on QEMU)
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -125,7 +135,7 @@
 | TIME-005 | CPU migration | Time | QEMU SMP (0.7.0) | Cross-CPU reads | No unexpected regression | NOT RUN | — |
 | TIME-006 | Busy load | Time | QEMU | Under load | Time measurable | NOT RUN | — |
 
-## Scheduler and SMP (`SCH-*`, `SMP-*`) — Epoch 0.7.0
+## Scheduler and SMP (`SCH-*`, `SMP-*`) — Fusion 3.0.0
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -152,7 +162,7 @@
 | SMP-009 | Concurrent allocation | PMM/SMP | QEMU SMP | Parallel alloc/free | Invariants hold | NOT RUN | — |
 | SMP-010 | Panic on AP | Panic | QEMU SMP | Panic on AP | Global panic policy | NOT RUN | — |
 
-## Devices, drivers, PCI (`DEV-*`, `PCI-*`) — Epoch 0.5.0/0.6.0
+## Devices, drivers, PCI (`DEV-*`, `PCI-*`) — Fusion 4.0.0
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -180,7 +190,7 @@
 | PCI-007 | BAR conflict | Resource manager | Host unit | Conflicting BARs | Resource not granted | NOT RUN | — |
 | PCI-008 | Invalid config read | PCI | QEMU/synthetic | Bad read | Error logged | NOT RUN | — |
 
-## Processes, ELF and syscalls (`PROC-*`, `SYS-*`) — Epoch 0.8.0
+## Processes, ELF and syscalls (`PROC-*`, `SYS-*`) — Fusion 4.0.0
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -200,7 +210,7 @@
 | SYS-007 | Kernel access attempt | Isolation | QEMU Ring 3 test | Read kernel page | Controlled fault/denial | NOT RUN | — |
 | SYS-008 | Process exit | Process | QEMU | Exit | Resources freed | NOT RUN | — |
 
-## Block I/O (`BLK-*`) — Epoch 0.9.0
+## Block I/O (`BLK-*`) — Fusion 4.0.0 / 5.0.0
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -217,7 +227,11 @@
 
 ## Notes
 
-- Rows `BLOCKED`/`NOT RUN` are not failures of Epoch 0.0.0: they belong to
-  future Epochs or require missing boot tooling (QEMU/GRUB/xorriso).
+- Rows `BLOCKED`/`NOT RUN` are not failures of the host-side Fusion 1.0.0
+  work: runtime rows require missing boot tooling (QEMU/GRUB/xorriso) and most
+  remaining rows belong to later Fusion milestones.
+- Host-side `PASSED` results for parser, policy, build, ELF and static
+  disassembly checks do not satisfy boot/runtime acceptance; Fusion 1.0.0 is
+  incomplete until the blocked QEMU/GRUB tests execute and pass.
 - When a row moves to `PASSED`/`FAILED`, update the Evidence column with the
   exact report/commit/log path, and keep old evidence for prior versions.

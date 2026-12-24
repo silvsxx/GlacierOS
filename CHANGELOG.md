@@ -1,9 +1,82 @@
 # Changelog
 
 All notable changes to Glacier Kernel are documented here. The format follows
-the spirit of Keep a Changelog; versions follow the Epoch roadmap in
-`ROADMAP.md`. This changelog starts fresh at the new-generation `0.0.0`; no
-prior generation entries exist.
+the spirit of Keep a Changelog; versions follow the Fusion roadmap in
+`docs/releases/FUSION_ROADMAP.md` (and the historic Epoch plan in `ROADMAP.md`).
+This changelog starts fresh at the new-generation `0.0.0`; no prior generation
+entries exist.
+
+## [1.0.0] — UNRELEASED (INCOMPLETE; boot validation BLOCKED) — Fusion 1.0.0: Boot & CPU Foundation
+
+> Not released, not tagged. Host-side implementation, build, ELF/Multiboot2
+> validation and unit tests pass; QEMU/GRUB boot validation is blocked because
+> `qemu-system-x86_64`, `grub-mkrescue`, `grub-file` and `xorriso` are not
+> installed on the development host. See `docs/releases/FUSION_1.0.0.md`.
+
+### Added
+
+- Real freestanding x86_64 kernel binary `glacier-kernel` (`core/kernel`, target
+  `x86_64-unknown-none`) with linker script `core/kernel/linker.ld` loading at
+  1 MiB and keeping `.multiboot2` first.
+- Multiboot2 header (magic `0xE85250D6`, architecture 0, valid checksum, end
+  tag) and 32-bit protected-mode entry `_start32` in `core/kernel/src/asm.rs`.
+- 32-to-64-bit trampoline: saves magic/boot-info, clears `.bss`, sets own
+  stack, builds temporary 4 GiB identity map with 2 MiB pages, enables
+  PAE/CR3/EFER.LME/CR0.PG+PE, far-jumps to 64-bit `entry64`.
+- Runtime descriptor loaders, 48 exception/IRQ stubs with vector/error-code
+  frame, `isr_stub_table`, bootstrap page tables, 32 KiB boot stack and 8 KiB
+  double-fault IST1 stack.
+- Early serial module `core/kernel/src/serial.rs`: polled COM1 115200 8N1 with
+  bounded transmit spin plus QEMU debugcon (`0xE9`) mirror.
+- Kernel entry `core/kernel/src/main.rs`: boot magic/pointer validation and
+  bounded Multiboot2 parsing via `glacier-boot`, CPUID policy reporting,
+  GDT/TSS/IDT/PIC/PIT setup, memory-map normalization summary, boot markers,
+  `GLACIER_PANIC` panic handler, controlled `hlt` idle loop with PIT tick and
+  heartbeat markers.
+- `core/kernel/src/arch.rs`: CPUID capability collection, runtime GDT + TSS
+  with IST1, 48-entry IDT (interrupt gates DPL 0), fatal exception diagnostics
+  with CR2 for page faults, legacy 8259 PIC remap (`0x20`/`0x28`, IRQ0 + IRQ2
+  unmasked), PIT channel 0 at 100 Hz and atomic tick counter.
+- Pure `no_std` boot library `lib/glacier-boot` (`#![forbid(unsafe_code)]`) with
+  validated Multiboot2 parser, memory-map normalization summary, CPU policy and
+  ELF64/Multiboot2 header validation; 27 host unit tests.
+- Host image checker `tools/glacier-imagecheck` validating the linked ELF64
+  image, load segments and Multiboot2 header.
+- Workspace version `1.0.0`; new workspace members `lib/glacier-boot` and
+  `tools/glacier-imagecheck`; `.cargo/config.toml` kernel target flags
+  (`relocation-model=static`, `panic=abort`, frame pointers, linker script).
+- Fusion release documentation: `docs/releases/FUSION_1.0.0.md`,
+  `FUSION_ROADMAP.md`, `VERSIONING.md`, `PATCH_POLICY.md`; updated boot, test,
+  traceability, build, architecture and provenance docs.
+- `scripts/glacier.ps1` verification pipeline now includes the boot library and
+  image-checker tests, kernel ELF build, `readelf` section/symbol/relocation
+  audit and `glacier-imagecheck`; `glacier-doctor` messages updated for Fusion
+  1.0.0.
+
+### Verified (host-side only)
+
+- `scripts/glacier.ps1 verify` passed (2026-12-23): doctor (8 required checks
+  pass; 4 boot tools missing), fmt-check, check, clippy `-D warnings`,
+  `glacier-boot` 27/27 tests, `glacier-doctor` 6/6 tests, `glacier-imagecheck`
+  0 tests, release build of host tools and kernel ELF, ELF audit (ELF64 EXEC
+  x86_64, entry `0x100018`, 4 PT_LOAD, no undefined symbols, no relocations),
+  `glacier-imagecheck` OK (34,184 bytes, SHA-256
+  `947958B801E9F9FD8A5B5E4972781824927BE7B039D84772BFEB50A32ABB6FCE`), and
+  C++20/asm toolchain probes.
+- Disassembly inspection of entry/trampoline/ISR stubs/loaders recorded under
+  `build/reports/` (not committed).
+
+### Not included / not verified
+
+- **No QEMU boot, no GRUB ISO, no `grub-file` validation, no serial/debugcon
+  runtime log:** boot tooling missing; Fusion 1.0.0 is INCOMPLETE and no release
+  or tag exists.
+- No PMM, VMM, heap, DMA, scheduler, SMP, user mode, syscalls, drivers, storage
+  or networking; only temporary bootstrap page tables exist.
+- No UEFI path, no `grub.cfg`/ISO/QEMU scripts, no CI, no reproducibility
+  comparison.
+- License confirmation (`GPL-3.0-only`) and ADR-0003 boot-path confirmation
+  remain pending with the maintainer.
 
 ## [0.0.0] — 2026-12-23 — Epoch 0.0.0: Foundation & Architecture Reset
 

@@ -2,3 +2,16 @@
 # See docs/architecture/BUILD_SYSTEM.md for the build layout.
 [build]
 target-dir = "build/cargo"
+
+# Freestanding kernel target configuration (Fusion 1.0.0).
+# - static relocation model: no PIE/relocations at boot
+# - panic=abort: no unwinder
+# - custom linker script: load at 1 MiB, Multiboot2 header first
+# - frame pointers: simpler crash diagnostics in exception logs
+[target.x86_64-unknown-none]
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "panic=abort",
+    "-C", "force-frame-pointers=yes",
+    "-C", "link-arg=-Tcore/kernel/linker.ld",
+]

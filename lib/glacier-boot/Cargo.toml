@@ -1,0 +1,13 @@
+[package]
+name = "glacier-boot"
+description = "Glacier Kernel pure boot, CPU-policy and ELF validation library (no_std, host-testable)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+test = true
+doctest = false

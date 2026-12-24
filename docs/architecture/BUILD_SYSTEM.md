@@ -1,9 +1,11 @@
 # Glacier Kernel — Build System and Toolchain
 
-- **Status:** IMPLEMENTED for Epoch 0.0.0 (host tooling, freestanding kernel
-  crate build, probes, verification pipeline). Boot/ISO/QEMU targets planned for
-  Epoch 0.1.0.
-- **Related:** ADR-0004, `REWRITE_AUDIT.md`, `scripts/glacier.ps1`, `Makefile`
+- **Status:** IMPLEMENTED for Fusion 1.0.0 (host tooling, boot library,
+  image checker, linked x86_64 kernel ELF, probes, verification pipeline).
+  Boot/ISO/QEMU targets remain **BLOCKED** on missing GRUB/QEMU/xorriso
+  tooling; no ISO or QEMU target exists yet.
+- **Related:** ADR-0004, `REWRITE_AUDIT.md`, `scripts/glacier.ps1`, `Makefile`,
+  `docs/releases/FUSION_1.0.0.md`
 
 ## 1. Toolchain
 
@@ -11,12 +13,13 @@
 |---|---|---|
 | Rust | `1.95.0`, edition 2024 | Pinned in `rust-toolchain.toml` with `rustfmt`, `clippy`, target `x86_64-unknown-none` |
 | Kernel target | `x86_64-unknown-none` | freestanding, no `std`, no host runtime, no allocator |
-| Host tool target | host triple (Windows MSVC on this machine) | only `tools/glacier-doctor` |
+| Boot library | `x86_64-unknown-none` and host tests | `lib/glacier-boot` (`#![no_std]`, `#![forbid(unsafe_code)]`) |
+| Host tool targets | host triple (Windows MSVC on this machine) | `tools/glacier-doctor`, `tools/glacier-imagecheck` |
 | C++ cross-compiler | `clang++` with `--target=x86_64-unknown-none-elf` | LLVM-MinGW `g++` produces PE/COFF and is rejected for kernel objects |
-| Assembly | `clang --target=x86_64-unknown-none-elf` | AT&T syntax probes |
-| ELF inspection | `readelf`, `objdump` | LLVM-MinGW provides them; binutils also works |
+| Assembly | `clang --target=x86_64-unknown-none-elf` | AT&T syntax probes; kernel entry/stubs use Rust `global_asm!` |
+| ELF inspection | `readelf`, `objdump` | LLVM-MinGW provides them; binutils also works. Use sibling `llvm-objdump.exe` from PowerShell because the PATH `objdump` wrapper is not executable there |
 | Task runner | PowerShell 5.1+ (`scripts/glacier.ps1`); GNU Make 4.x delegation | Script kept ASCII-only for PS 5.1 |
-| Boot tools (Epoch 0.1.0) | `qemu-system-x86_64`, `grub-mkrescue`, `grub-file`, `xorriso` | **Currently missing on this host** |
+| Boot tools (Fusion 1.0.0) | `qemu-system-x86_64`, `grub-mkrescue`, `grub-file`, `xorriso` | **Currently missing on this host** (also `qemu-img`, `mcopy`, `mformat` absent) |
 
 Why pin 1.95.0: the host's default `stable` Rust toolchain is broken
 ("rustc.exe ... is not applicable to the toolchain"); pinning is required for
@@ -29,9 +32,15 @@ required once) or the developer installs `rustup toolchain install 1.95.0`.
 - Target: `x86_64-unknown-none` (explicitly passed; never a global default so
   host tools are not affected).
 - Release profile: `panic = "abort"`, `opt-level = "s"` (workspace root
-  `Cargo.toml`). Debug builds use default unwind; the bootable profile and
-  linker script are introduced in Epoch 0.1.0.
-- No `std`, no `alloc`, no external crates. `unsafe` forbidden in host tooling.
+  `Cargo.toml`).
+- `.cargo/config.toml` for `x86_64-unknown-none`: `-C relocation-model=static`,
+  `-C panic=abort`, `-C force-frame-pointers=yes`,
+  `-C link-arg=-Tcore/kernel/linker.ld`. The kernel crate builds both an rlib
+  anchor and the linked binary `glacier-kernel` (entry `_start32`, loaded at
+  1 MiB).
+- No `std`, no `alloc`, no external crates. `unsafe` forbidden in host tools and
+  the boot library; kernel `unsafe` blocks are documented and confined to
+  privileged boot/CPU/serial code.
 
 ### 1.2 C++20 freestanding flags (probe-validated)
 
@@ -56,15 +65,17 @@ These files are toolchain probes only and are never linked into the kernel.
 ## 2. Workspace and outputs
 
 ```text
-Cargo.toml            workspace: core/kernel, tools/glacier-doctor
-rust-toolchain.toml   pinned toolchain
-.cargo/config.toml    target-dir = build/cargo
-Cargo.lock            committed lockfile (no third-party deps in 0.0.0)
+Cargo.toml            workspace: core/kernel, lib/glacier-boot,
+                      tools/glacier-doctor, tools/glacier-imagecheck
+rust-toolchain.toml   pinned toolchain (Rust 1.95.0)
+.cargo/config.toml    target-dir = build/cargo; kernel target rustflags + linker script
+Cargo.lock            committed lockfile (zero third-party crates)
 build/                git-ignored outputs
   cargo/              Cargo target directory (host + kernel artifacts)
   probe/              toolchain probe objects
   reports/verify.log  recorded verification output
-  iso/, qemu/         planned (Epoch 0.1.0)
+  reports/kernel-disasm.txt, kernel-entry32-disasm.txt  inspection outputs (not committed)
+  iso/, qemu/         planned; blocked on missing GRUB/QEMU/xorriso tooling
 ```
 
 Reproducibility rules:
@@ -88,32 +99,34 @@ target to it (no duplicated logic).
 | `scripts/glacier.ps1 doctor` | `make doctor` | `cargo run -p glacier-doctor` (`-Boot` also requires GRUB/QEMU) |
 | `scripts/glacier.ps1 fmt` | `make fmt` | `cargo fmt --all` |
 | `scripts/glacier.ps1 fmt-check` | `make fmt-check` | `cargo fmt --all -- --check` |
-| `scripts/glacier.ps1 check` | `make check` | `cargo check` host tool + kernel (target `x86_64-unknown-none`) |
-| `scripts/glacier.ps1 clippy` | `make clippy` | clippy `-D warnings` for host tool and kernel |
-| `scripts/glacier.ps1 test` | `make test` | `cargo test -p glacier-doctor` (host unit tests) |
+| `scripts/glacier.ps1 check` | `make check` | `cargo check` boot library + host tools + kernel (target `x86_64-unknown-none`) |
+| `scripts/glacier.ps1 clippy` | `make clippy` | clippy `-D warnings` for boot library/host tools and kernel |
+| `scripts/glacier.ps1 test` | `make test` | `cargo test` for `glacier-boot` (27 tests), `glacier-doctor` (6 tests), `glacier-imagecheck` (0 tests) |
 | `scripts/glacier.ps1 probes` | `make probes` | C++20/asm freestanding compile + ELF inspection |
-| `scripts/glacier.ps1 build` | `make build` | release build of tool + kernel crate for `x86_64-unknown-none` |
-| `scripts/glacier.ps1 verify` | `make verify` | doctor → fmt-check → check → clippy → test → build → probes; logs to `build/reports/verify.log` |
+| `scripts/glacier.ps1 build` | `make build` | release build of host tools + linked kernel ELF for `x86_64-unknown-none`; `readelf` audit and `glacier-imagecheck` |
+| `scripts/glacier.ps1 verify` | `make verify` | doctor -> fmt-check -> check -> clippy -> test -> build -> probes; logs to `build/reports/verify.log` |
 | `scripts/glacier.ps1 clean` | `make clean` | removes `build/` only |
 
 Windows invocation: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1 <command>`.
 
 Targets that must **not** exist yet: `iso`, `qemu`, `qemu-debug` (only created
-when they actually work in Epoch 0.1.0).
+when they actually work and boot tooling is installed). `verify` passes
+host-side and explicitly notes that QEMU boot validation is **not** performed.
 
 ## 4. CI
 
-No remote/CI provider is configured yet. The `verify` pipeline is designed to
-map directly onto CI jobs (fmt, clippy, check, host test, freestanding build,
-ELF probe inspection). QEMU jobs will be added in Epoch 0.1.0 and must be marked
-skipped-with-reason when virtualization is unavailable — never simulated as
-passing. CI deferred (see `REWRITE_AUDIT.md` R-08, D-07).
+No CI provider is configured yet (origin exists at `origin/aurora`, but no CI
+workflow exists). The `verify` pipeline maps directly onto CI jobs (fmt, clippy,
+check, host tests, freestanding build, ELF/Multiboot2 image checks, probes).
+QEMU jobs must be added only when they actually run and must be marked
+skipped-with-reason when tooling/virtualization is unavailable — never
+simulated as passing. CI remains deferred (see `REWRITE_AUDIT.md` R-08, D-07).
 
 ## 5. GlacierConfig (model only — not implemented)
 
 `GlacierConfig` is the planned project-owned configuration mechanism, inspired
 conceptually by Kconfig but with its own format/parser. It is **not implemented
-in Epoch 0.0.0**; no config parser or generated config header exists.
+in Fusion 1.0.0**; no config parser or generated config header exists.
 
 Planned properties:
 
@@ -128,18 +141,19 @@ Planned properties:
 - Reproducibility: resolved configuration recorded in the build report; unknown
   options rejected.
 
-Until then, Epoch 0.0.0 has no configurable options beyond the fixed workspace
-profiles.
+Until then, Fusion 1.0.0 has no configurable options beyond the fixed workspace
+profiles and target rustflags.
 
 ## 6. Toolchain verifier (`tools/glacier-doctor`)
 
 Host-only Rust binary (std, no third-party crates) that probes external tools
 and the active Rust target:
 
-- Required for Epoch 0.0.0: `rustup`, `rustc`, `cargo`, `cargo fmt`,
-  `cargo clippy`, `clang++`, `readelf`, target `x86_64-unknown-none`.
+- Required for Fusion 1.0.0 host workflow: `rustup`, `rustc`, `cargo`,
+  `cargo fmt`, `cargo clippy`, `clang++`, `readelf`, target
+  `x86_64-unknown-none`.
 - Optional: `make`, `git`.
-- Boot-epoch (reported missing until installed; failure with `--boot`):
+- Boot validation (reported missing until installed; failure with `--boot`):
   `qemu-system-x86_64`, `grub-mkrescue`, `grub-file`, `xorriso`.
 - Exit codes: 0 all required pass; 1 required failure; 2 bad CLI.
 - Unit tests cover output parsing, target detection, evaluation/strict mode and

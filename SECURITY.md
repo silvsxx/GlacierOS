@@ -1,6 +1,8 @@
 # Security Policy — Glacier Kernel
 
-- **Epoch 0.0.0 status:** there is no bootable kernel and no released version
+- **Fusion 1.0.0 status:** the kernel image is implemented and host-validated
+  but has **not** been boot-validated in QEMU/GRUB and there is no released
+  version (see `docs/releases/FUSION_1.0.0.md`); no supported release exists
   yet; this document defines how security issues will be handled from now on.
 
 ## 1. Reporting a vulnerability
@@ -74,7 +76,8 @@ Project security rules:
 | Version | Status | Notes |
 |---|---|---|
 | 0.0.0 | Development (not bootable) | Epoch 0.0.0 foundation only; no runtime attack surface in the kernel crate |
-| ≥ 0.1.0 | Future | Support policy defined at first bootable Epoch / 1.0.0 |
+| 1.0.0 (unreleased) | Development (host-built; boot validation blocked) | Fusion 1.0.0 Boot & CPU image exists but is unreleased and unvalidated at runtime; ring 0 single-core only |
+| > 1.0.0 (future Fusion lines) | Future | Support policy defined by maintainer before the first authorized release |
 
 ## 6. Safe harbor
 
@@ -83,7 +86,15 @@ service disruption and data destruction, and gives reasonable time to fix before
 disclosure will not be pursued by the project. Nothing in this policy
 authorizes testing systems you do not own or have permission to test.
 
-## 7. Audit status of Epoch 0.0.0
+## 7. Audit status of Epoch 0.0.0 and Fusion 1.0.0
+
+Fusion 1.0.0 adds privileged kernel `unsafe` code (assembly/port I/O/static
+mut tables) and a host-tested pure parser library (`#![forbid(unsafe_code)]`).
+The kernel `unsafe` blocks are documented and were statically reviewed; runtime
+exception/memory-safety behavior has not been validated in QEMU. No supported
+release or runtime security guarantee is claimed until boot validation and the
+first authorized release.
+
 
 - No `unsafe` block exists in the workspace; host tools use
   `#![forbid(unsafe_code)]`.

@@ -1,11 +1,16 @@
 # Glacier Kernel Architecture
 
-- **Status:** Baseline architecture — Epoch 0.0.0
+- **Status:** Baseline architecture — updated for Fusion 1.0.0 scope/status
 - **Related ADRs:** ADR-0001 (kernel model), ADR-0002 (language boundaries),
   ADR-0003 (boot protocol), ADR-0004 (repository/build foundation)
-- **Implementation status:** No kernel subsystem is implemented yet. Only the
-  workspace/build foundation exists (`core/kernel` is a `no_std` scaffold that
-  compiles for `x86_64-unknown-none` and is not bootable).
+- **Implementation status:** Fusion 1.0.0 Boot & CPU Foundation is implemented
+  and built on the host (`core/kernel` is a linked `no_std` ELF64 Multiboot2
+  kernel binary; `lib/glacier-boot` is a host-tested pure boot/CPU/ELF library;
+  `tools/glacier-imagecheck` validates the image). Host tests and ELF/header
+  checks pass, but **QEMU/GRUB boot validation is BLOCKED** (tooling absent) and
+  Fusion 1.0.0 is incomplete. No memory manager, heap, scheduler, SMP, user
+  mode, syscalls, drivers or storage exist yet; see
+  `docs/releases/FUSION_1.0.0.md` and `docs/releases/FUSION_ROADMAP.md`.
 
 ## 1. Identity and scope
 
@@ -92,7 +97,7 @@ Per ADR-0002:
   permanent failures are distinguished.
 - Fatal failures stop the operation, capture minimal context and halt
   controlled; panic path avoids allocation and potentially held locks.
-- Panic policy (detailed when implemented in Epoch 0.1.0/0.2.0): a panic is a
+- Panic policy (minimal handler in Fusion 1.0.0): a panic is a
   test failure, never a success; secondary CPUs follow the global panic policy;
   QEMU tests classify panic, triple fault and timeout separately from valid
   idle.
@@ -108,22 +113,22 @@ Per ADR-0002:
 - Resource ownership is explicit; no driver may silently claim an MMIO range,
   I/O port range, IRQ or DMA region already in use.
 
-## 7. Subsystem status matrix (Epoch 0.0.0)
+## 7. Subsystem status matrix (Fusion 1.0.0)
 
-| Subsystem | Status | Epoch | Notes |
+| Subsystem | Status | Fusion line | Notes |
 |---|---|---|---|
-| Docs, ADRs, requirements, test matrix | DESIGNED / written | 0.0.0 | this Epoch |
-| Build/verification foundation, toolchain doctor | IMPLEMENTED + BUILT + TESTED (host) | 0.0.0 | see `EPOCH_0.0.0.md` |
-| GRUB 2 + Multiboot2 boot | DESIGNED (entry path chosen) | 0.1.0 | blocked on missing QEMU/GRUB tooling |
-| Early boot/entry trampoline, serial log, panic | PLANNED | 0.1.0 | not present |
-| CPU foundation, GDT, IDT, exceptions | DESIGNED/PLANNED | 0.2.0 | not present |
-| Interrupt controller, timer | PLANNED | 0.3.0 | not present |
-| Memory architecture (boot map, PMM, VMM, heap) | DESIGNED (contract), PLANNED (algorithms) | 0.4.0 | no code |
-| HAL, ACPI, PCI, GHD | DESIGNED (concepts) | 0.5.0 | no code |
-| Device model, driver framework, GDM | DESIGNED | 0.6.0 | no code |
-| Threads, scheduler, sync, SMP | PLANNED | 0.7.0 | no code |
-| Ring 3, processes, syscalls, ELF loader | PLANNED | 0.8.0 | no code |
-| Block I/O foundations | PLANNED | 0.9.0 | no code |
+| Docs, ADRs, requirements, test matrix, Fusion policies | UPDATED / written (docs) | pre-Fusion + 1.0.0 | `EPOCH_0.0.0.md`, `FUSION_1.0.0.md`, `FUSION_ROADMAP.md`, `VERSIONING.md`, `PATCH_POLICY.md` |
+| Build/verification foundation, toolchain doctor | IMPLEMENTED + BUILT + TESTED (host) | pre-Fusion + 1.0.0 | `verify` host pipeline passes; see `FUSION_1.0.0.md` |
+| GRUB 2 + Multiboot2 boot | IMPLEMENTED + BUILT + host ELF/header validated; runtime **NOT TESTED** | 1.0.0 | blocked on missing QEMU/GRUB/xorriso tooling |
+| Early boot/entry trampoline, serial log, panic | IMPLEMENTED + BUILT + statically inspected; runtime **NOT TESTED** | 1.0.0 | long-mode trampoline, COM1 + debugcon, panic handler, controlled idle |
+| CPU foundation, GDT, TSS, IDT, exceptions | IMPLEMENTED + BUILT; policy TESTED (host); runtime **NOT TESTED** | 1.0.0 | CPUID policy, 48 IDT gates, fatal diagnostics with CR2 |
+| Interrupt controller, timer | IMPLEMENTED + BUILT (PIC remap + PIT 100 Hz); runtime **NOT TESTED** | 1.0.0 | legacy 8259 + PIT tick counter/heartbeat markers |
+| Memory architecture (boot map summary, PMM, VMM, heap, DMA) | Parser/summary TESTED (host) + temporary bootstrap page tables only; PMM/VMM/heap/DMA PLANNED | 2.0.0 | no allocator or memory subsystem |
+| HAL, ACPI, PCI, GHD | DESIGNED (concepts) | 4.0.0 | no code |
+| Device model, driver framework, GDM | DESIGNED | 4.0.0 | no code |
+| Threads, scheduler, sync, SMP | PLANNED | 3.0.0 | no code |
+| Ring 3, processes, syscalls, ELF loader | PLANNED | 4.0.0 | no code |
+| Block I/O foundations | PLANNED | 4.0.0 / 5.0.0 | no code |
 | VFS, network stack, GLFS, desktop, userland | DEFERRED | post-1.0.0 | out of scope |
 
 Status vocabulary is defined in `ROADMAP.md` (`PLANNED` … `HARDWARE-VALIDATED`).
@@ -132,16 +137,18 @@ Status vocabulary is defined in `ROADMAP.md` (`PLANNED` … `HARDWARE-VALIDATED`
 
 | Directory | Responsibility | First real content |
 |---|---|---|
-| `boot/grub/` | project GRUB config, ISO layout | Epoch 0.1.0 |
-| `boot/multiboot2/` | header/tag definitions, validated parser, host tests | Epoch 0.1.0 (parser), 0.4.0 (memory map normalization) |
-| `boot/entry/` | 32-bit entry, long-mode trampoline, linker script | Epoch 0.1.0 |
-| `arch/x86_64/` | `cpu/`, `descriptors/`, `interrupts/`, `paging/`, `context/`, `smp/`, `asm/` | Epoch 0.1.0+ |
-| `core/kernel/` | main kernel crate: init sequence, core state, logging | Epoch 0.1.0 |
+| `core/kernel/src/asm.rs` | Multiboot2 header, 32-bit entry, long-mode trampoline, ISR stubs, bootstrap page tables/stacks, linker.ld | Fusion 1.0.0 (implemented; runtime pending) |
+| `core/kernel/src/{main,arch,serial}.rs` | init sequence, CPUID/GDT/TSS/IDT/PIC/PIT, fatal exceptions, serial/debugcon, panic, idle | Fusion 1.0.0 (implemented; runtime pending) |
+| `lib/glacier-boot/` | validated Multiboot2 parser, memory-map summary, CPU policy, ELF64/header validation, host tests | Fusion 1.0.0 (tested host) |
+| `tools/glacier-imagecheck/` | host ELF64/Multiboot2 image validator | Fusion 1.0.0 (tested host) |
+| `boot/grub/` | project GRUB config, ISO layout | Fusion 1.0.0 (planned; tooling missing) |
+| `arch/x86_64/` | `cpu/`, `descriptors/`, `interrupts/`, `paging/`, `context/`, `smp/`, `asm/` (future split; currently inside `core/kernel/src`) | Fusion 1.0.0+ |
+| `core/kernel/` | main kernel crate: init sequence, core state, logging | Fusion 1.0.0 |
 | `core/{panic,scheduler,process,thread,synchronization,ipc,time,syscall}/` | core mechanisms | 0.2.0 / 0.3.0 / 0.7.0 / 0.8.0 |
-| `memory/{boot,physical,virtual,heap,allocators,dma}/` | memory layers | Epoch 0.4.0 |
-| `hardware/{discovery,device-model,resource-manager,firmware,buses/*}/` | HAL and discovery | Epoch 0.5.0 |
-| `drivers/{core,storage,graphics,network,input,audio}/` | concrete drivers | Epoch 0.6.0+ |
-| `subsystems/{block,vfs,network,security,crypto}/` | reusable internal services | Epoch 0.9.0+ |
+| `memory/{boot,physical,virtual,heap,allocators,dma}/` | memory layers | Fusion 2.0.0 |
+| `hardware/{discovery,device-model,resource-manager,firmware,buses/*}/` | HAL and discovery | Fusion 4.0.0 |
+| `drivers/{core,storage,graphics,network,input,audio}/` | concrete drivers | Fusion 4.0.0+ |
+| `subsystems/{block,vfs,network,security,crypto}/` | reusable internal services | Fusion 4.0.0 / 5.0.0 |
 | `interfaces/{abi,driver-api,syscall,public-headers}/` | shared ABI/headers | when first shared symbol exists |
 | `lib/`, `config/`, `tools/`, `scripts/`, `tests/`, `docs/` | shared libs, config, host tools, scripts, tests, docs | `tools/`, `scripts/`, `tests/toolchain/`, `docs/` exist now |
 

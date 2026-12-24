@@ -20,7 +20,7 @@ reference.
    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1 doctor
    ```
 
-Epoch 0.1.0 and later also need QEMU and GRUB 2 ISO tooling; `doctor -Boot`
+Fusion 1.0.0 boot validation also needs QEMU and GRUB 2 ISO tooling; `doctor -Boot`
 checks for them.
 
 ## 2. Daily workflow
@@ -43,7 +43,8 @@ validation.
 
 - **Correctness, predictability, security, then measured performance** — in
   that order. Do not trade validation for speed.
-- **Scope:** implement the current Epoch only; do not anticipate later Epoch
+- **Scope:** implement the current Fusion milestone only (see
+  `docs/releases/FUSION_ROADMAP.md`); do not anticipate later milestone
   work without maintainer authorization. Do not create empty directories or
   placeholder subsystems that suggest functionality.
 - **No silent fallbacks:** validate all external inputs (boot info, ACPI, PCI,
@@ -62,7 +63,7 @@ validation.
 ## 4. Rust rules
 
 - Kernel code is `no_std` on `x86_64-unknown-none`; `std` is never imported in
-  kernel crates. No `alloc` before the heap exists (Epoch 0.4.0).
+  kernel crates. No `alloc` before the heap exists (Fusion 2.0.0).
 - Host tools must stay separate from kernel crates and should use
   `#![forbid(unsafe_code)]` where possible.
 - Every `unsafe` block requires a `// SAFETY:` comment answering the ten
@@ -109,14 +110,18 @@ validation.
 
 - Small, single-purpose changes; review `git diff` and staged files before
   committing.
-- Never force-push, rewrite shared history, discard others' work, commit
-  secrets, create release tags without maintainer authorization, or claim a
-  push/release that was not confirmed.
+- Development stays on the permanent branch `aurora` (see
+  `docs/releases/VERSIONING.md`); do not create `fusion/x.y.z` branches, never
+  merge into `main`, and never force-push, force-with-lease, `reset --hard`, or
+  rewrite shared history.
+- Never discard others' work, commit secrets, create release tags without
+  maintainer authorization, or claim a push/release that was not confirmed.
 - A change description states: problem, solution, affected subsystems,
   interface changes, tests and results, risks, compatibility, documentation
   updated.
-- Epoch completion requires the report format in `docs/releases/` and reviewer
-  sign-off on all acceptance criteria.
+- Fusion milestone completion requires the report format in `docs/releases/`
+  and reviewer sign-off on all acceptance criteria; boot/QEMU evidence cannot
+  be replaced by host tests or build success.
 
 ## 9. License
 
