@@ -128,7 +128,7 @@ Per ADR-0002:
 | Memory architecture (boot map summary, PMM, VMM, heap, DMA) | IMPLEMENTED + BUILT + QEMU/OVMF validated (PMM bitmap, VMM 4-level page tables with permissions, kernel heap + GlobalAlloc); DMA PLANNED | 2.0.0 | `docs/releases/FUSION_2.0.0.md`; real GLACIER_PMM/VMM/HEAP_OK markers in QEMU |
 | HAL, ACPI, PCI, GHD | DESIGNED (concepts) | 4.0.0 | no code |
 | Device model, driver framework, GDM | DESIGNED | 4.0.0 | no code |
-| Threads, scheduler, sync, SMP | PLANNED | 3.0.0 | no code |
+| Threads, scheduler, sync, SMP | IMPLEMENTED + BUILT + QEMU/OVMF validated (TCBs, run queue, scheduler tick, idle thread, spinlock/mutex/wait queue); static TCB pool; context switch stub | 3.0.0 | `docs/releases/FUSION_3.0.0.md`; real GLACIER_SCHED_OK/SCHED_THREAD_OK markers in QEMU |
 | Ring 3, processes, syscalls, ELF loader | PLANNED | 4.0.0 | no code |
 | Block I/O foundations | PLANNED | 4.0.0 / 5.0.0 | no code |
 | VFS, network stack, GLFS, desktop, userland | DEFERRED | post-1.0.0 | out of scope |

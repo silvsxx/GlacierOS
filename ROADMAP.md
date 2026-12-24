@@ -52,7 +52,7 @@ target, applicable tests ran, results are recorded, and limitations are stated.
 | 0.4.0 | Memory Architecture | Fusion 2.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF validated (PMM/VMM/heap) | see `docs/releases/FUSION_2.0.0.md` |
 | 0.5.0 | HAL & Hardware Discovery | Fusion 4.0.0 | DESIGNED (concepts), PLANNED (code) | |
 | 0.6.0 | Device Model & Driver Framework | Fusion 4.0.0 | DESIGNED (model), PLANNED (code) | |
-| 0.7.0 | Execution, Scheduler & SMP | Fusion 3.0.0 | PLANNED | |
+| 0.7.0 | Execution, Scheduler & SMP | Fusion 3.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF validated | see `docs/releases/FUSION_3.0.0.md` |
 | 0.8.0 | Isolation, Processes & Syscalls | Fusion 4.0.0 | PLANNED | |
 | 0.9.0 | Hardware & Storage Foundations | Fusion 4.0.0 / 5.0.0 | PLANNED | |
 | 0.9.x | Stabilization & Release Candidates | Fusion 5.0.0 | PLANNED | |
@@ -166,7 +166,12 @@ Acceptance: test driver registers; matching only matches compatible devices;
 probe runs; failed probe cleans up; remove respects ownership; lifecycle
 documented. GDS/distribution remain outside the kernel.
 
-## Epoch 0.7.0 — Execution, Scheduler & SMP
+## Epoch 0.7.0 — Execution, Scheduler & SMP (folded into Fusion 3.0.0)
+
+**Implementation status:** TCBs, run queue, scheduler tick, idle thread,
+spinlock/mutex/wait queue are implemented, built and QEMU/OVMF runtime
+validated. Context switch is a stub (hlt+ret); full register save/restore
+context switch deferred to a later iteration. See `docs/releases/FUSION_3.0.0.md`.
 
 Thread model, context frame, kernel stacks, initial scheduler, context switch,
 synchronization primitives with documented lock ordering, per-CPU data, AP

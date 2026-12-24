@@ -31,6 +31,12 @@ SECTIONS {
         __bss_start = .;
         *(.bss .bss.*)
         *(COMMON)
+        /* Bootstrap stack: 32 KiB */
+        . = . + 32768;
+        boot_stack_top = .;
+        /* Double-fault stack: 8 KiB */
+        . = . + 8192;
+        double_fault_stack_top = .;
         . = ALIGN(16);
         __bss_end = .;
     }

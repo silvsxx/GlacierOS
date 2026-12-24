@@ -31,8 +31,8 @@ mod pmm;
 pub mod vmm;
 
 pub use heap::{HeapError, init_heap};
-pub use pmm::{PhysAddr, PmmError, pmm_init};
-pub use vmm::{VmmError, vmm_init, vmm_map_page};
+pub use pmm::{PhysAddr, PhysFrame, PmmError, pmm_alloc_frame, pmm_dealloc_frame, pmm_init};
+pub use vmm::{VmmError, vmm_init, vmm_map_page, vmm_unmap_page};
 
 use glacier_boot::multiboot2::MemoryRegion;
 

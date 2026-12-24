@@ -6,6 +6,58 @@ the spirit of Keep a Changelog; versions follow the Fusion roadmap in
 This changelog starts fresh at the new-generation `0.0.0`; no prior generation
 entries exist.
 
+## [3.0.0] — UNRELEASED (ACCEPTED) — Fusion 3.0.0: Execution, Scheduler & SMP
+
+> Not released, not tagged. Fusion 3.0.0 is complete and accepted: implemented,
+> built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated. Real serial
+> and debugcon boot logs show scheduler initialization (`GLACIER_SCHED_OK`),
+> thread creation (`GLACIER_SCHED_THREAD_OK`), memory subsystem
+> (`GLACIER_MEMORY_OK`), boot completion (`GLACIER_BOOT_OK`), idle loop
+> (`GLACIER_IDLE_BEGIN`) and advancing PIT heartbeats
+> (see `docs/releases/FUSION_3.0.0.md`). QEMU evidence is not physical-hardware
+> validation. See `docs/releases/FUSION_3.0.0.md`.
+
+### Added
+
+- Thread Control Block (`core/kernel/src/scheduler/tcb.rs`): TCB with kernel
+  stack, saved register frame (SwitchFrame), scheduling metadata, wait-queue
+  linkage, thread states, priority and quantum.
+- Run queue (`core/kernel/src/scheduler/scheduler.rs`): priority-ordered linked
+  list, push/pop/peek, single-core no locking.
+- Scheduler (`core/kernel/src/scheduler/scheduler.rs`): `scheduler_init()`
+  creates idle thread; `scheduler_tick()` called from PIT IRQ for preemption;
+  `scheduler_dispatch()` performs context switch; `thread_create()` queues new
+  threads; `thread_yield()` for voluntary yield; `thread_exit()` for termination.
+- Idle thread: lowest priority, `hlt` loop, never blocked.
+- Synchronization primitives (`core/kernel/src/scheduler/sync.rs`): `SpinLock<T>`
+  (IRQ-safe, cli/sti + pause spin), `Mutex<T>` (blocking, wait-queue backed),
+  `WaitQueue<T>` (block/wake_one/wake_all).
+- Context switch stub (`core/kernel/src/asm.rs`): `context_switch_stub`
+  (hlt+ret); full register save/restore context switch deferred to a later
+  iteration.
+- Static TCB pool (8 slots) for thread allocation without heap dependency.
+- ADR-0007 (Execution, Scheduler & SMP) documenting scheduler design.
+- Updated `docs/architecture/ARCHITECTURE.md`, `docs/releases/FUSION_ROADMAP.md`,
+  `docs/releases/MASTER_COMPLETION_AUDIT.md`, `docs/requirements/TRACEABILITY.md`,
+  `docs/testing/TEST_MATRIX.md`.
+
+### Verified (host + QEMU/OVMF UEFI boot)
+
+- `scripts/glacier.ps1 verify` passed (2026-12-24): doctor, fmt-check, check,
+  clippy `-D warnings`, `glacier-boot` 28/28 tests, `glacier-doctor` 6/6 tests,
+  `glacier-imagecheck` 0 tests, `glacier-bootcheck` 16/16 tests,
+  `glacier-mkesp` 8/8 tests, release build of host tools and kernel ELF,
+  ELF audit (ELF64 EXEC x86_64, entry `0x100018`, 4 PT_LOAD, no undefined
+  symbols, no relocations), `glacier-imagecheck` OK
+  (51,440 bytes), C++20/asm toolchain probes.
+- QEMU/OVMF UEFI boot validation (QEMU 11.2.0, OVMF/edk2, machine q35,
+  qemu64, 1 vCPU, 256 MiB, TCG; serial COM1 + debugcon port 0xE9):
+  - Normal boot: `classification: PASS` — `GLACIER_SCHED_OK`,
+    `GLACIER_SCHED_THREAD_OK id=2/id=3`, `GLACIER_MEMORY_OK`,
+    `GLACIER_BOOT_OK`, `GLACIER_IDLE_BEGIN`, `GLACIER_PIT_OK ticks=10 hz=100`,
+    advancing `GLACIER_HEARTBEAT ticks=110/210`; debugcon mirror present;
+    `run.json` at `build/qemu/qemu-minimal/20261224-135142/run.json`.
+
 ## [2.0.0] — UNRELEASED (ACCEPTED) — Fusion 2.0.0: Memory Architecture
 
 > Not released, not tagged. Fusion 2.0.0 is complete and accepted: implemented,

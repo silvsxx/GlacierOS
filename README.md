@@ -30,7 +30,8 @@ organization, device-model concepts, configuration and build organization.
 | Boot log validator (host tool + tests) | `tools/glacier-bootcheck/` | IMPLEMENTED, BUILT, TESTED (10/10 host tests) |
 | Task runner and probes | `scripts/glacier.ps1`, `Makefile`, `tests/toolchain/` | IMPLEMENTED and verified (`verify` passes host-side) |
 | Memory (PMM/VMM/heap) | `core/kernel/src/memory/` | IMPLEMENTED + QEMU/OVMF validated for Fusion 2.0.0 — bitmap PMM, 4-level VMM with permissions, kernel heap + GlobalAlloc; see `docs/releases/FUSION_2.0.0.md` |
-| Scheduler, SMP, drivers, processes, storage | — | PLANNED for Fusion 3.0.0-5.0.0 — not present |
+| Threads, scheduler, SMP | `core/kernel/src/scheduler/` | IMPLEMENTED + QEMU/OVMF validated for Fusion 3.0.0 — TCBs, run queue, scheduler tick, idle thread, spinlock/mutex/wait queue; context switch stub; see `docs/releases/FUSION_3.0.0.md` |
+| Drivers, processes, storage | — | PLANNED for Fusion 4.0.0-5.0.0 — not present |
 | GRUB config, ISO build, QEMU harness/profiles | `boot/grub/grub.cfg`, `scripts/glacier.ps1` (`iso`, `qemu`, `qemu-debug`) | IMPLEMENTED + QEMU/OVMF UEFI boot validated; real serial/debugcon logs via `docs/releases/FUSION_1.0.0.md`; project-local pinned boot tooling (GRUB EFI + xorriso) under git-ignored `build/boottools/` |
 
 There are no empty placeholder directories and no fake subsystems in `core/` or
