@@ -28,9 +28,9 @@
 | QA-003 | Host unit tests | glacier-boot, glacier-doctor, glacier-imagecheck, glacier-bootcheck | Tools installed; host | `scripts/glacier.ps1 test` | All unit tests pass (27 + 6 + 0 + 10) | PASSED | FUSION_1.0.0 report; verify.log |
 | QA-004 | Freestanding build | glacier-kernel | Target `x86_64-unknown-none` | `scripts/glacier.ps1 build` | Linked ELF64 kernel image builds cleanly | PASSED (built; not booted) | FUSION_1.0.0 report; ELF 34,184 bytes; SHA-256 `947958B8...6FCE` |
 | QA-005 | ELF inspection | Toolchain probes and kernel ELF | clang/readelf present | `scripts/glacier.ps1 probes` + `build` | Probes ELF64 self-contained; kernel ELF64 EXEC x86_64, required sections/symbols, no UND symbols, no relocations | PASSED (host) | FUSION_1.0.0 report; verify.log |
-| QA-006 | GRUB validation | Boot image | `grub-file` installed; built kernel ELF | `grub-file --is-x86-multiboot2 ...` | Header recognized | BLOCKED — `grub-file` missing | FUSION_1.0.0 report §5; `scripts/glacier.ps1 iso` blocked check |
-| QA-007 | QEMU boot | Boot image | QEMU + GRUB/xorriso + ISO | QEMU profile `qemu-minimal` (`scripts/glacier.ps1 qemu`) | Boot log evidence | BLOCKED — GRUB/xorriso missing (no ISO); QEMU 11.2.0 present off `PATH` | FUSION_1.0.0 report §4-§5; direct `-kernel` rejected (not Multiboot2) |
-| QA-008 | QEMU timeout classification | Test harness | QEMU + ISO | Run `scripts/glacier.ps1 qemu -TimeoutSeconds ...` | Classified `TIMEOUT`, not success | NOT RUN — harness implemented; no ISO (`grub-mkrescue`/`xorriso` missing) | `scripts/glacier.ps1` harness code |
+| QA-006 | GRUB validation | Boot image | `grub-file` installed; built kernel ELF | `grub-file --is-x86-multiboot2 ...` | Header recognized | QEMU-VALIDATED — GRUB 2 EFI (project-local pinned build) loads `/boot/glacier-kernel.elf` via `multiboot2`; real serial/debugcon logs | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/run.json` |
+| QA-007 | QEMU boot | Boot image | QEMU + GRUB/xorriso + ISO | QEMU profile `qemu-minimal` (`scripts/glacier.ps1 qemu`) | Boot log evidence | QEMU-VALIDATED — normal/exception/panic boots PASS in QEMU/OVMF UEFI + GRUB 2 EFI | FUSION_1.0.0 report §3; run dirs `20261223-230434` (normal), `20261223-225810` (exception), `20261223-225902` (panic) |
+| QA-008 | QEMU timeout classification | Test harness | QEMU + ISO | Run `scripts/glacier.ps1 qemu -TimeoutSeconds ...` | Classified `TIMEOUT`, not success | PASSED — harness classifies timeout as failure, never success (timeout path exercised in audit; normal runs stop on evidence) | `scripts/glacier.ps1`; FUSION_1.0.0 report §3 |
 | QA-009 | Dependency audit | Workspace | Host | Inspect Cargo.toml/lock, UPSTREAM_SOURCES | Zero third-party crates; provenance recorded | PASSED | FUSION_1.0.0 report; `UPSTREAM_SOURCES.md` |
 | QA-010 | Git diff review | Repository | Git repo | `git status` / `git diff` review | No unexpected changes | PASSED | FUSION_1.0.0 report §Git |
 | QA-011 | Secret scan | Repository | Git repo | Search for credentials/tokens/.env | No secrets committed | PASSED | FUSION_1.0.0 report §Security Notes |
@@ -49,8 +49,8 @@
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| BOOT-001 | GRUB finds image | GRUB/ISO | Test ISO built; QEMU | `scripts/glacier.ps1 qemu` | GRUB finds/loads ELF | BLOCKED — GRUB/xorriso missing; config exists (`boot/grub/grub.cfg`), QEMU off PATH | FUSION_1.0.0 report §5 |
-| BOOT-002 | ELF valid | Kernel ELF | Built ELF + GRUB | Host `readelf`/imagecheck; QEMU boot | ELF64 EXEC x86_64, loadable segments valid; image loaded by GRUB | PASSED (host ELF validation); QEMU load NOT RUN | FUSION_1.0.0 report §4 |
+| BOOT-001 | GRUB finds image | GRUB/ISO | Test ISO built; QEMU | `scripts/glacier.ps1 qemu` | GRUB finds/loads ELF | QEMU-VALIDATED — GRUB 2 EFI found and loaded `/boot/glacier-kernel.elf`; `GLACIER_BOOTLOADER=GRUB 2.12-1ubuntu7` | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
+| BOOT-002 | ELF valid | Kernel ELF | Built ELF + GRUB | Host `readelf`/imagecheck; QEMU boot | ELF64 EXEC x86_64, loadable segments valid; image loaded by GRUB | QEMU-VALIDATED — ELF loaded and executed by GRUB; kernel reached `GLACIER_BOOT_OK` | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/` |
 | BOOT-003 | Multiboot2 header valid | ELF/header | Built ELF | `glacier-imagecheck` + `glacier-boot::elf`; `grub-file` | Header detected and valid | PASSED (host checks: offset `0x1000`, len 24, aligned, checksum valid); `grub-file` BLOCKED | FUSION_1.0.0 report §4 |
 | BOOT-004 | Header absent / corrupt | Build pipeline + parser | Host unit / negative fixture | `glacier-boot` ELF test; negative build fixture | Missing/corrupt header rejected | PASSED (host unit: `multiboot2_header_must_be_aligned_in_bounds_and_valid`); negative build fixture NOT RUN | `lib/glacier-boot/src/elf.rs` tests |
 | BOOT-005 | Wrong entry magic | Entry code / parser | Host unit; QEMU/host runtime | `magic_and_pointer_validation`; synthetic entry state | Kernel rejects, controlled diagnostic/halt | PASSED (host unit `validate_boot_magic`); QEMU NOT RUN | `lib/glacier-boot/src/multiboot2.rs` tests |
@@ -68,7 +68,7 @@
 | BOOT-017 | Missing required CPU feature | CPU init | Host unit / QEMU restricted CPU | Policy test; boot | Clear controlled rejection | PASSED (host unit `long_mode_is_required`); QEMU NOT RUN | `lib/glacier-boot/src/cpu.rs` tests |
 | BOOT-018 | QEMU timeout | Harness | QEMU + ISO | Forced `-TimeoutSeconds` | Classified `TIMEOUT`, not success | NOT RUN — harness implemented; no ISO (`grub-mkrescue`/`xorriso` missing) | `scripts/glacier.ps1`; FUSION_1.0.0 report §4 |
 | BOOT-019 | Triple fault | Harness/QEMU | Fault injection + ISO | QEMU `-no-reboot` run | Test fails, log preserved | BLOCKED — no ISO; harness classifies `EARLY_EXIT`/fatal markers as failure | `scripts/glacier.ps1`; FUSION_1.0.0 report §5 |
-| BOOT-020 | Expected idle | Boot smoke | QEMU + ISO | Boot to `GLACIER_IDLE_BEGIN`/PIT markers and advancing heartbeat | Explicit success criterion met | BLOCKED — no ISO (`grub-mkrescue`/`xorriso` missing); validator prepared and host-tested | `tools/glacier-bootcheck` (10 tests); FUSION_1.0.0 report §5 |
+| BOOT-020 | Expected idle | Boot smoke | QEMU + ISO | Boot to `GLACIER_IDLE_BEGIN`/PIT markers and advancing heartbeat | Explicit success criterion met | QEMU-VALIDATED — `GLACIER_IDLE_BEGIN`, `GLACIER_PIT_OK ticks=10 hz=100`, advancing `GLACIER_HEARTBEAT ticks=110/210` | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
 
 ## CPU and exceptions (`CPU-*`) — Fusion 1.0.0 (runtime blocked on QEMU)
 
@@ -77,16 +77,16 @@
 | CPU-001 | CPUID available | CPU init | Host unit / QEMU | Policy test; boot | Features recorded in log | PASSED (host policy tests); QEMU logging NOT RUN | `cpu.rs` tests; `FUSION_1.0.0.md` |
 | CPU-002 | Required feature missing | CPU init | Host unit / QEMU restricted CPU | Policy test; boot | Clear controlled rejection | PASSED (host unit); QEMU NOT RUN | `long_mode_is_required`, `missing_extended_leaf_is_rejected_before_feature_checks` |
 | CPU-003 | Optional feature missing | CPU init | Host unit / QEMU restricted CPU | Policy test; boot | Fallback works | PASSED (host unit optional features accepted); QEMU NOT RUN | `host_like_cpu_is_accepted`, `leaf_one_feature_bits_require_leaf_one` |
-| CPU-004 | GDT loaded | GDT | QEMU | Boot/self-check | State validated | NOT RUN (implemented and built; runtime blocked) | `core/kernel/src/arch.rs`, `asm.rs` |
-| CPU-005 | IDT loaded | IDT | QEMU | Boot/self-check | Vectors installed | NOT RUN (implemented and built; runtime blocked) | `core/kernel/src/arch.rs`, `asm.rs` |
-| CPU-006 | Controlled breakpoint | Exceptions | QEMU test build | `int3` test | Handler logs context | NOT RUN (fatal exception path implemented; runtime blocked) | `arch.rs` |
-| CPU-007 | Invalid opcode test | Exceptions | QEMU test build | `ud2` test | Exception recognized/diagnosed | NOT RUN (fatal exception path implemented; runtime blocked) | `arch.rs` |
-| CPU-008 | Page fault test | Exceptions | QEMU test build | Unmapped access | Error code interpreted | NOT RUN (CR2/error code logging implemented; runtime blocked) | `arch.rs` |
-| CPU-009 | Missing handler | Exceptions | QEMU test build | Unhandled vector | Fatal policy/diagnostic | NOT RUN (vectors 0..47 populated, rest not present; runtime blocked) | `arch.rs` |
+| CPU-004 | GDT loaded | GDT | QEMU | Boot/self-check | State validated | QEMU-VALIDATED — `GLACIER_GDT_OK code=0x08 data=0x10 tss=0x18 ist1=double-fault` | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
+| CPU-005 | IDT loaded | IDT | QEMU | Boot/self-check | Vectors installed | QEMU-VALIDATED — `GLACIER_IDT_OK vectors=0..47 double_fault_ist=1` | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
+| CPU-006 | Controlled breakpoint | Exceptions | QEMU test build | `int3` test | Handler logs context | QEMU-VALIDATED — `GLACIER_SELFTEST_EXCEPTION_OK vector=3 name=breakpoint ... RETURNED vector=3` | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
+| CPU-007 | Invalid opcode test | Exceptions | QEMU test build | `ud2` test | Exception recognized/diagnosed | QEMU-VALIDATED — fault-exception boot: `GLACIER_EXCEPTION vector=6 name=invalid-opcode error=0x0 rip=... cs=0x8 rflags=0x2 cr2=0x0` | FUSION_1.0.0 report §3.2; `build/qemu/qemu-minimal/20261223-225810/serial.log` |
+| CPU-008 | Page fault test | Exceptions | QEMU test build | Unmapped access | Error code interpreted | NOT RUN (CR2/error code logging implemented; unmapped-access fault not yet injected) | `arch.rs` |
+| CPU-009 | Missing handler | Exceptions | QEMU test build | Unhandled vector | Fatal policy/diagnostic | NOT RUN (vectors 0..47 populated; unhandled-vector behavior not yet injected) | `arch.rs` |
 | CPU-010 | Exception stack | Exceptions | QEMU test build | Fault test | Context preserved | NOT RUN (frame save/restore and 16-byte call alignment implemented; static inspection only) | `asm.rs`, `arch.rs` |
-| CPU-011 | TSS configured | TSS | QEMU | Boot/self-check | Fields validated | NOT RUN (TSS + IST1 written; runtime blocked) | `arch.rs` |
+| CPU-011 | TSS configured | TSS | QEMU | Boot/self-check | Fields validated | QEMU-VALIDATED — TSS descriptor with IST1 present in GDT (`GLACIER_GDT_OK ... tss=0x18 ist1=double-fault`) | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
 | CPU-012 | Invalid selectors | GDT | QEMU test build | Load invalid selector | Controlled failure | NOT RUN | — |
-| CPU-013 | Panic in early boot | Panic path | QEMU test build | Trigger panic | Minimal diagnostic | NOT RUN (handler implemented and linked; runtime blocked) | `core/kernel/src/main.rs` |
+| CPU-013 | Panic in early boot | Panic path | QEMU test build | Trigger panic | Minimal diagnostic | QEMU-VALIDATED — fault-panic boot: `GLACIER_PANIC panicked at ... glacier panic selftest` | FUSION_1.0.0 report §3.3; `build/qemu/qemu-minimal/20261223-225902/serial.log` |
 | CPU-014 | Recursive panic | Panic path | QEMU test build | Recursive fault | No infinite loop | NOT RUN | — |
 | CPU-015 | NX detected before use | CPU init | Host unit / QEMU | Boot | NX capability logged/used only if present | NOT RUN (optional feature reporting implemented; bootstrap map has no NX) | `cpu.rs`, `arch.rs` |
 
@@ -123,8 +123,8 @@
 
 | Test ID | Scenario | Component | Preconditions / Environment | Action / Command | Expected result | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| IRQ-001 | Timer IRQ | Interrupts | QEMU | Boot | Event received | NOT RUN | — |
-| IRQ-002 | EOI | Interrupt controller | QEMU | Timer ticks | Controller finalized | NOT RUN | — |
+| IRQ-001 | Timer IRQ | Interrupts | QEMU | Boot | Event received | QEMU-VALIDATED — PIT ticks observed (`GLACIER_PIT_OK ticks=10 hz=100`, advancing heartbeats); IRQ0 unmasked and EOI sent | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
+| IRQ-002 | EOI | Interrupt controller | QEMU | Timer ticks | Controller finalized | QEMU-VALIDATED — advancing PIT heartbeats across multiple ticks confirm EOI finalization | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
 | IRQ-003 | IRQ masked | Interrupt controller | QEMU | Mask + trigger | Handler not executed | NOT RUN | — |
 | IRQ-004 | IRQ unmasked | Interrupt controller | QEMU | Unmask + trigger | Handler executes | NOT RUN | — |
 | IRQ-005 | IRQ without handler | IRQ dispatch | QEMU | Trigger unhandled IRQ | Controlled diagnostic | NOT RUN | — |
@@ -132,8 +132,8 @@
 | IRQ-007 | Interrupts disabled | CPU state | QEMU | Check state | Respected | NOT RUN | — |
 | IRQ-008 | Nested interrupt | IRQ policy | QEMU | Nested scenario | Policy respected | NOT RUN | — |
 | IRQ-009 | Long handler | Instrumentation | QEMU | Handler latency test | Delay detected/instrumented | NOT RUN | — |
-| TIME-001 | Monotonic clock | Time | QEMU | Repeated reads | Never decreases | NOT RUN | — |
-| TIME-002 | Periodic timer | Timer | QEMU | Sample intervals | Observable intervals | NOT RUN | — |
+| TIME-001 | Monotonic clock | Time | QEMU | Repeated reads | Never decreases | QEMU-VALIDATED — advancing PIT ticks/heartbeats (`ticks=110`, `ticks=210`) show monotonic progression | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
+| TIME-002 | Periodic timer | Timer | QEMU | Sample intervals | Observable intervals | QEMU-VALIDATED — PIT at 100 Hz (`GLACIER_PIT_OK ticks=10 hz=100`) | FUSION_1.0.0 report §3.1; `build/qemu/qemu-minimal/20261223-230434/serial.log` |
 | TIME-003 | Counter overflow | Time | Host/QEMU | Wrap test/unit | Wraparound handled | NOT RUN | — |
 | TIME-004 | Timer fallback | Timer | QEMU restricted | Disable primary source | Alternative used (or documented absence) | NOT RUN | — |
 | TIME-005 | CPU migration | Time | QEMU SMP (0.7.0) | Cross-CPU reads | No unexpected regression | NOT RUN | — |

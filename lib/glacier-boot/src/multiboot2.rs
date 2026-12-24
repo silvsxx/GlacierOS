@@ -244,6 +244,9 @@ pub struct BootInfo<'a> {
     pub framebuffer: Option<FramebufferInfo>,
     pub acpi_rsdp_v1: bool,
     pub acpi_rsdp_v2: bool,
+    pub efi_i386_system_table: bool,
+    pub efi_amd64_system_table: bool,
+    pub efi_memory_map: bool,
     pub efi_boot_services_not_terminated: bool,
     pub unknown_tags_ignored: usize,
 }
@@ -417,6 +420,9 @@ pub fn parse(bytes: &[u8]) -> Result<BootInfo<'_>, BootError> {
         framebuffer: None,
         acpi_rsdp_v1: false,
         acpi_rsdp_v2: false,
+        efi_i386_system_table: false,
+        efi_amd64_system_table: false,
+        efi_memory_map: false,
         efi_boot_services_not_terminated: false,
         unknown_tags_ignored: 0,
     };
@@ -520,11 +526,13 @@ pub fn parse(bytes: &[u8]) -> Result<BootInfo<'_>, BootError> {
                 if payload.len() < 4 {
                     return Err(BootError::InvalidTagSize);
                 }
+                info.efi_i386_system_table = true;
             }
             TAG_EFI_AMD64_SYSTEM_TABLE => {
                 if payload.len() < 8 {
                     return Err(BootError::InvalidTagSize);
                 }
+                info.efi_amd64_system_table = true;
             }
             TAG_SMBIOS_TABLES => {
                 if payload.len() < 8 {
@@ -544,6 +552,7 @@ pub fn parse(bytes: &[u8]) -> Result<BootInfo<'_>, BootError> {
                 if payload.len() < 8 {
                     return Err(BootError::InvalidTagSize);
                 }
+                info.efi_memory_map = true;
             }
             TAG_EFI_BOOT_SERVICES_NOT_TERMINATED => {
                 if !payload.is_empty() {
@@ -894,6 +903,31 @@ mod tests {
         assert!(info.memory_map.is_none());
         assert_eq!(info.module_count, 0);
         assert_eq!(info.unknown_tags_ignored, 0);
+    }
+
+    #[test]
+    fn efi_tags_are_reported() {
+        let mut buf = Vec::new();
+        push_u32(&mut buf, 0);
+        push_u32(&mut buf, 0);
+        add_tag(&mut buf, TAG_EFI_AMD64_SYSTEM_TABLE, &[0u8; 8]);
+        add_tag(&mut buf, TAG_EFI_MEMORY_MAP, &[0u8; 8]);
+        finish_boot_info(&mut buf);
+        let info = parse(&buf).expect("EFI boot info must parse");
+        assert!(info.efi_amd64_system_table);
+        assert!(!info.efi_i386_system_table);
+        assert!(info.efi_memory_map);
+        assert!(!info.efi_boot_services_not_terminated);
+
+        let mut i386 = Vec::new();
+        push_u32(&mut i386, 0);
+        push_u32(&mut i386, 0);
+        add_tag(&mut i386, TAG_EFI_I386_SYSTEM_TABLE, &[0u8; 4]);
+        finish_boot_info(&mut i386);
+        let info = parse(&i386).expect("EFI i386 boot info must parse");
+        assert!(info.efi_i386_system_table);
+        assert!(!info.efi_amd64_system_table);
+        assert!(!info.efi_memory_map);
     }
 
     #[test]

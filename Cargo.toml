@@ -16,6 +16,7 @@ members = [
     "tools/glacier-doctor",
     "tools/glacier-imagecheck",
     "tools/glacier-bootcheck",
+    "tools/glacier-mkesp",
 ]
 
 [workspace.package]

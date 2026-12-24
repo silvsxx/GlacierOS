@@ -23,7 +23,7 @@ USAGE:
     glacier-doctor [--boot] [--help]
 
 OPTIONS:
-    --boot    also require the GRUB/QEMU tools needed for Fusion 1.0.0 boot validation
+    --boot    also require QEMU (and its OVMF firmware) for Fusion 1.0.0 UEFI boot validation
     --help    show this help
 
 EXIT CODES:
@@ -159,7 +159,7 @@ fn main() -> ExitCode {
         println!("Result: OK for Fusion 1.0.0 host workflow");
         if !eval.boot_missing.is_empty() {
             println!(
-                "Note: boot tooling is missing ({}). QEMU boot validation for Fusion 1.0.0 is BLOCKED until it is installed; see docs/boot/GRUB_MULTIBOOT2.md.",
+                "Note: QEMU is not on PATH ({}) so only host-side verification ran here. Select QEMU with -QemuPath/GLACIER_QEMU for 'scripts/glacier.ps1 qemu'; GRUB 2 EFI and xorriso are project-local boot tools fetched by 'scripts/glacier.ps1 boottools'. See docs/boot/GRUB_MULTIBOOT2.md.",
                 eval.boot_missing.join(", ")
             );
         }

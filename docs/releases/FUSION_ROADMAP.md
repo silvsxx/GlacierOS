@@ -14,7 +14,7 @@
 
 | Version | Title | Scope | Status |
 |---|---|---|---|
-| **1.0.0** | Boot & CPU Foundation | Real x86_64 Multiboot2 kernel image; 32-to-64-bit entry trampoline; validated boot-info parser; early serial/debugcon logging; panic; CPUID policy; GDT/TSS/IDT; exceptions; PIC/PIT baseline; controlled idle | **INCOMPLETE / BLOCKED** — implemented, built and host-tested; GRUB config/ISO/QEMU harness + boot-log validator prepared and host-tested; QEMU/GRUB boot validation pending missing GRUB/xorriso (QEMU present off `PATH`) |
+| **1.0.0** | Boot & CPU Foundation | Real x86_64 Multiboot2 kernel image; 32-to-64-bit entry trampoline; validated boot-info parser; early serial/debugcon logging; panic; CPUID policy; GDT/TSS/IDT; exceptions; PIC/PIT baseline; controlled idle | **ACCEPTED** — implemented, built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated; real serial/debugcon logs with all Fusion 1 markers, advancing PIT heartbeats, and controlled exception/panic fault-injection boots; see `docs/releases/FUSION_1.0.0.md` |
 | **2.0.0** | Memory | Physical frame allocator (PMM), virtual memory manager (VMM) with permissions, kernel heap, reservations from the Multiboot2 memory map, OOM and fault handling | PLANNED |
 | **3.0.0** | Execution, Scheduler & SMP | Thread model, kernel stacks, context switching, scheduler, synchronization primitives, per-CPU data, AP startup and SMP coordination | PLANNED |
 | **4.0.0** | Isolation, Processes & Hardware | Ring 3, user address spaces, syscalls, validated ELF loading, process model, HAL/ACPI/PCI discovery, device model and driver framework, storage/block foundation | PLANNED |

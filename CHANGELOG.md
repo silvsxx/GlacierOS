@@ -6,14 +6,14 @@ the spirit of Keep a Changelog; versions follow the Fusion roadmap in
 This changelog starts fresh at the new-generation `0.0.0`; no prior generation
 entries exist.
 
-## [1.0.0] — UNRELEASED (INCOMPLETE; boot validation BLOCKED) — Fusion 1.0.0: Boot & CPU Foundation
+## [1.0.0] — UNRELEASED (ACCEPTED) — Fusion 1.0.0: Boot & CPU Foundation
 
-> Not released, not tagged. Host-side implementation, build, ELF/Multiboot2
-> validation, unit tests, GRUB config/ISO/QEMU harness and boot-log validator
-> pass host-side checks; real ISO/QEMU boot validation is blocked because
-> `grub-mkrescue`, `grub-file` and `xorriso` are missing. QEMU 11.2.0 exists off
-> `PATH` at `C:\Program Files\qemu\`, but direct `-kernel` does not load the
-> Multiboot2 ELF. See `docs/releases/FUSION_1.0.0.md`.
+> Not released, not tagged. Fusion 1.0.0 is complete and accepted: implemented,
+> built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated. Real serial
+> and debugcon boot logs show all Fusion 1 markers, advancing PIT heartbeats,
+> controlled idle, plus controlled exception/panic fault-injection boots
+> (see `docs/releases/FUSION_1.0.0.md`). QEMU evidence is not
+> physical-hardware validation. See `docs/releases/FUSION_1.0.0.md`.
 
 ### Added
 
@@ -64,35 +64,49 @@ entries exist.
   audit and `glacier-imagecheck`; `glacier-doctor` messages updated for Fusion
   1.0.0.
 
-### Verified (host-side only)
+### Verified (host + QEMU/OVMF UEFI boot)
 
-- `scripts/glacier.ps1 verify` passed (2026-12-23): doctor (8 required checks
-  pass; 4 boot tools missing from `PATH`), fmt-check, check, clippy
-  `-D warnings`, `glacier-boot` 27/27 tests, `glacier-doctor` 6/6 tests,
-  `glacier-imagecheck` 0 tests, `glacier-bootcheck` 10/10 tests, release build
-  of host tools and kernel ELF, ELF audit (ELF64 EXEC x86_64, entry `0x100018`,
-  4 PT_LOAD, no undefined symbols, no relocations), `glacier-imagecheck` OK
-  (34,184 bytes, SHA-256
-  `947958B801E9F9FD8A5B5E4972781824927BE7B039D84772BFEB50A32ABB6FCE`), and
+- `scripts/glacier.ps1 verify` passed (2026-12-23): doctor, fmt-check, check,
+  clippy `-D warnings`, `glacier-boot` 27/27 tests, `glacier-doctor` 6/6 tests,
+  `glacier-imagecheck` 0 tests, `glacier-bootcheck` 16/16 tests,
+  `glacier-mkesp` 8/8 tests, release build of host tools and kernel ELF,
+  ELF audit (ELF64 EXEC x86_64, entry `0x100018`, 4 PT_LOAD, no undefined
+  symbols, no relocations), `glacier-imagecheck` OK
+  (40,672 bytes, SHA-256
+  `AC01CD35FD3A2B547042A94CBEA2B027BCF4C210C54CBDAB4EF917CE7AAF5BB1`),
   C++20/asm toolchain probes.
-- Expected-failure checks: `scripts/glacier.ps1 iso` exits 1 with missing
-  `grub-mkrescue`/`grub-file`/`xorriso` and creates no ISO; direct QEMU 11.2.0
-  `-kernel` exits 1 with `Error loading uncompressed kernel without PVH ELF
-  Note` (not boot evidence).
+- Boot tool bootstrap: `scripts/glacier.ps1 boottools` downloaded and SHA-256
+  verified Ubuntu `grub-efi-amd64-bin_2.12-1ubuntu7` and MSYS2 xorriso +
+  runtime DLLs into git-ignored `build/toolcache`/`build/boottools`.
+- UEFI bootable ISO built: `scripts/glacier.ps1 iso` produced
+  `build/iso/glacier.iso` (14,413,824 bytes, SHA-256
+  `CA8A9B3DCB403750AA1030D05D98461F1911CB06E4E4EB2E0EE9BD59B28BB2EB`),
+  ESP image SHA-256 `95FAF14D2A58E69D9BDDC8B5967675A9A811EE6AC833CF8FFE6BDD3E26E48EB5`,
+  kernel ELF SHA-256 `AC01CD35FD3A2B547042A94CBEA2B027BCF4C210C54CBDAB4EF917CE7AAF5BB1`.
+- QEMU/OVMF UEFI boot validation (QEMU 11.2.0, OVMF/edk2, machine q35,
+  qemu64, 1 vCPU, 256 MiB, TCG; serial COM1 + debugcon port 0xE9):
+  - Normal boot: `classification: PASS` — all Fusion 1 markers in order through
+    `GLACIER_BOOT_OK`, `GLACIER_IDLE_BEGIN`, `GLACIER_PIT_OK ticks=10 hz=100`,
+    advancing `GLACIER_HEARTBEAT ticks=110/210`; debugcon mirror present;
+    `run.json` at `build/qemu/qemu-minimal/20261223-230434/run.json`.
+  - Fault-exception boot (`glacier.selftest=exception`): `classification: PASS`
+    — `GLACIER_EXCEPTION vector=6 name=invalid-opcode` path, no idle output.
+  - Fault-panic boot (`glacier.selftest=panic`): `classification: PASS` —
+    `GLACIER_PANIC` path, no idle output.
 - Disassembly inspection of entry/trampoline/ISR stubs/loaders recorded under
   `build/reports/` (not committed).
 
 ### Not included / not verified
 
-- **No GRUB ISO, no `grub-file` validation, no QEMU boot, no serial/debugcon
-  runtime log:** GRUB/xorriso missing; QEMU 11.2.0 present off `PATH` but not
-  usable for Multiboot2 via `-kernel`; Fusion 1.0.0 is INCOMPLETE and no release
-  or tag exists.
+- Physical hardware validation (QEMU evidence is not physical-hardware
+  validation).
+- Native UEFI amd64 handoff (Multiboot2 tags 7 + 9): not implemented or
+  supported; deferred by ADR-0005.
 - No PMM, VMM, heap, DMA, scheduler, SMP, user mode, syscalls, drivers, storage
   or networking; only temporary bootstrap page tables exist.
-- No UEFI path, no CI, no reproducibility comparison.
-- License confirmation (`GPL-3.0-only`) and ADR-0003 boot-path confirmation
-  remain pending with the maintainer.
+- No CI, no reproducibility comparison (two clean builds).
+- License confirmation (`GPL-3.0-only`) remains pending with the maintainer
+  (release blocker for Glacier Kernel 1.0.0, not for Fusion 1.0.0).
 
 ## [0.0.0] — 2026-12-23 — Epoch 0.0.0: Foundation & Architecture Reset
 
@@ -104,7 +118,9 @@ entries exist.
   `CONTRIBUTING.md`, `SECURITY.md`, `UPSTREAM_SOURCES.md`, `README.md`.
 - Decision records: `docs/decisions/ADR-0001-kernel-model.md`,
   `ADR-0002-language-boundaries.md`, `ADR-0003-boot-protocol.md`,
-  `ADR-0004-repository-build-foundation.md`.
+  `ADR-0004-repository-build-foundation.md`,
+  `ADR-0005-uefi-grub-efi-boot-path.md` (supersedes boot-path portion of
+  ADR-0003).
 - Contracts and designs: `docs/architecture/ABI.md`,
   `docs/architecture/DRIVER_MODEL.md`, `docs/architecture/MEMORY_MODEL.md`,
   `docs/architecture/BUILD_SYSTEM.md`,

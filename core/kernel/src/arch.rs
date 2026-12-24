@@ -15,7 +15,7 @@
 
 use core::arch::x86_64::__cpuid;
 use core::ptr::{addr_of, addr_of_mut};
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use glacier_boot::cpu::{
     self, CpuCapabilities, CpuPolicyError, CpuPolicyReport, OPTIONAL_FEATURES,
@@ -37,6 +37,7 @@ const PIT_BASE_HZ: u32 = 1_193_182;
 const TSS_SIZE: usize = 104;
 
 static TICKS: AtomicU64 = AtomicU64::new(0);
+static EXCEPTION_SELFTEST_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 /// ABI layout of the saved register frame built by `isr_common` in asm.rs.
 #[repr(C)]
@@ -324,12 +325,40 @@ pub fn init_pic() {
 }
 
 /// Program PIT channel 0 as a rate generator at approximately `hz` hertz.
-pub fn init_pit(hz: u32) -> u16 {
-    let divisor = (PIT_BASE_HZ / hz) as u16;
+///
+/// Rejects zero or out-of-range rates before touching hardware so the 16-bit
+/// divisor cannot truncate to an invalid value.
+pub fn init_pit(hz: u32) -> Result<u16, &'static str> {
+    if hz == 0 || hz > PIT_BASE_HZ {
+        return Err("pit-rate-out-of-range");
+    }
+    let divisor = PIT_BASE_HZ / hz;
+    if divisor == 0 || divisor > 0xFFFF {
+        return Err("pit-divisor-out-of-range");
+    }
+    let divisor = divisor as u16;
     outb(PIT_COMMAND, 0x36); // channel 0, lobyte/hibyte, mode 3
     outb(PIT_CHANNEL0, (divisor & 0xFF) as u8);
     outb(PIT_CHANNEL0, (divisor >> 8) as u8);
-    divisor
+    Ok(divisor)
+}
+
+/// Trigger a controlled `int3` breakpoint exception and verify that the IDT
+/// handler observed it and returned through `iretq` without halting.
+///
+/// The handler recognizes vector 3 only while this one-shot self-test flag is
+/// active; every other exception remains fatal. Interrupt gates clear IF on
+/// entry, so the self-test runs with interrupts disabled and the diagnostic
+/// output cannot be interleaved with timer IRQs.
+pub fn run_exception_selftest() -> bool {
+    EXCEPTION_SELFTEST_ACTIVE.store(true, Ordering::SeqCst);
+    // SAFETY: IDT vector 3 is installed as a DPL 0 interrupt gate, the handler
+    // clears the self-test flag and returns to the instruction after `int3`.
+    // The kernel is single-core ring 0 here with interrupts disabled by the gate.
+    unsafe {
+        core::arch::asm!("int3", options(nomem, nostack));
+    }
+    !EXCEPTION_SELFTEST_ACTIVE.load(Ordering::SeqCst)
 }
 
 /// Enable maskable interrupts.
@@ -418,6 +447,18 @@ pub unsafe extern "C" fn glacier_interrupt_dispatch(frame: *mut InterruptFrame) 
     // SAFETY: non-null pointer to the assembly-built frame (see contract).
     let frame = unsafe { &mut *frame };
     let vector = frame.vector;
+    if vector == 3 && EXCEPTION_SELFTEST_ACTIVE.swap(false, Ordering::SeqCst) {
+        crate::serial::print(format_args!(
+            "GLACIER_SELFTEST_EXCEPTION_OK vector={} name={} error=0x{:x} rip=0x{:x} cs=0x{:x} rflags=0x{:x}\n",
+            vector,
+            exception_name(vector),
+            frame.error_code,
+            frame.rip,
+            frame.cs,
+            frame.rflags
+        ));
+        return;
+    }
     if vector < 32 {
         let cr2 = if vector == 14 {
             // SAFETY: reading CR2 is privileged and valid in ring 0.

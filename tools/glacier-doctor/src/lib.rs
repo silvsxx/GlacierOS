@@ -3,7 +3,7 @@
 //! Module:
 //! Purpose: describe which external tools the project needs, classify how
 //!          critical each tool is, and evaluate probe results consistently.
-//! Version: 0.0.0 (initial), updated for Fusion 1.0.0 tool descriptions
+//! Version: 0.0.0 (initial), updated for Fusion 1.0.0 UEFI boot tool descriptions
 //! Status: IMPLEMENTED
 //! Owner: Glacier Kernel maintainer
 //! Public API: [`TOOLS`], [`RUST_KERNEL_TARGET`], [`Need`], [`ToolSpec`],
@@ -120,28 +120,7 @@ pub const TOOLS: &[ToolSpec] = &[
         args: &["--version"],
         label: "qemu-system-x86_64",
         need: Need::BootEpoch,
-        purpose: "QEMU boot validation (Fusion 1.0.0)",
-    },
-    ToolSpec {
-        command: "grub-mkrescue",
-        args: &["--version"],
-        label: "grub-mkrescue",
-        need: Need::BootEpoch,
-        purpose: "builds the GRUB 2 test ISO (Fusion 1.0.0)",
-    },
-    ToolSpec {
-        command: "grub-file",
-        args: &["--version"],
-        label: "grub-file",
-        need: Need::BootEpoch,
-        purpose: "validates the Multiboot2 header (Fusion 1.0.0)",
-    },
-    ToolSpec {
-        command: "xorriso",
-        args: &["-version"],
-        label: "xorriso",
-        need: Need::BootEpoch,
-        purpose: "ISO 9660 image creation backend for grub-mkrescue (Fusion 1.0.0)",
+        purpose: "QEMU UEFI boot validation with OVMF (Fusion 1.0.0); project-local GRUB 2 EFI and xorriso are fetched by 'scripts/glacier.ps1 boottools'",
     },
 ];
 

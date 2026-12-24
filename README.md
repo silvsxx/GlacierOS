@@ -5,19 +5,18 @@ Glacier Kernel is the original, standalone kernel at the foundation of the futur
 code. Linux documentation is used only as a conceptual reference for subsystem
 organization, device-model concepts, configuration and build organization.
 
-> **Current status: Fusion 1.0.0 — Boot & CPU Foundation (INCOMPLETE).**
+> **Current status: Fusion 1.0.0 — Boot & CPU Foundation (ACCEPTED).**
 > The x86_64 Multiboot2 kernel image is implemented, builds cleanly and passes
 > host-side ELF/Multiboot2 validation and unit tests (stages A-I: linker/ELF,
 > Multiboot2 header, 32-to-64-bit trampoline, validated boot-info parser,
 > serial/debugcon logging, panic, CPUID/GDT/TSS/IDT, exceptions, PIC/PIT and
-> controlled idle). **No GRUB/QEMU boot has been executed**: QEMU 11.2.0 exists
-> at `C:\Program Files\qemu\` but is not on `PATH`, while `grub-mkrescue`,
-> `grub-file` and `xorriso` are not installed; a direct QEMU `-kernel` launch
-> cannot load the Multiboot2 ELF. The GRUB config, ISO/QEMU harness and
-> boot-log validator are prepared and host-tested, but real boot validation is
-> BLOCKED, so Fusion 1.0.0 is not complete or released. There is no memory
-> manager, heap, DMA, scheduler, SMP, user mode, syscall, driver or storage
-> subsystem yet (planned for Fusion 2.0.0-5.0.0).
+> controlled idle). **QEMU/OVMF UEFI + GRUB 2 EFI boot has been executed and
+> validated**: real serial and debugcon logs show all Fusion 1 markers,
+> advancing PIT heartbeats, controlled idle, plus controlled exception/panic
+> fault-injection boots (see `docs/releases/FUSION_1.0.0.md`). QEMU evidence is
+> not physical-hardware validation. There is no memory manager, heap, DMA,
+> scheduler, SMP, user mode, syscall, driver or storage subsystem yet (planned
+> for Fusion 2.0.0-5.0.0).
 
 ## What is in this repository today
 
@@ -31,7 +30,7 @@ organization, device-model concepts, configuration and build organization.
 | Boot log validator (host tool + tests) | `tools/glacier-bootcheck/` | IMPLEMENTED, BUILT, TESTED (10/10 host tests) |
 | Task runner and probes | `scripts/glacier.ps1`, `Makefile`, `tests/toolchain/` | IMPLEMENTED and verified (`verify` passes host-side) |
 | Memory, scheduler, SMP, drivers, processes, storage | — | PLANNED for Fusion 2.0.0-5.0.0 — not present |
-| GRUB config, ISO build, QEMU harness/profiles | `boot/grub/grub.cfg`, `scripts/glacier.ps1` (`iso`, `qemu`, `qemu-debug`) | IMPLEMENTED + host-tested where possible; **ISO/QEMU boot BLOCKED** — `grub-mkrescue`/`grub-file`/`xorriso` missing; QEMU present off `PATH` |
+| GRUB config, ISO build, QEMU harness/profiles | `boot/grub/grub.cfg`, `scripts/glacier.ps1` (`iso`, `qemu`, `qemu-debug`) | IMPLEMENTED + QEMU/OVMF UEFI boot validated; real serial/debugcon logs via `docs/releases/FUSION_1.0.0.md`; project-local pinned boot tooling (GRUB EFI + xorriso) under git-ignored `build/boottools/` |
 
 There are no empty placeholder directories and no fake subsystems in `core/` or
 `lib/`.
@@ -119,10 +118,10 @@ boot artifacts in `build/iso/` and `build/qemu/`.
 | `docs/releases/FUSION_ROADMAP.md` | Active Fusion roadmap (1.0.0-5.0.0) |
 | `docs/releases/VERSIONING.md` | Versioning, branch and release authorization policy |
 | `docs/releases/PATCH_POLICY.md` | Patch definition, process and prohibitions |
-| `docs/releases/FUSION_1.0.0.md` | Fusion 1.0.0 report (INCOMPLETE / boot validation BLOCKED) |
+| `docs/releases/FUSION_1.0.0.md` | Fusion 1.0.0 report (ACCEPTED — QEMU/OVMF UEFI + GRUB 2 EFI boot validated) |
 | `CHANGELOG.md` | Changes per release/version |
 | `REWRITE_AUDIT.md` | Epoch 0.0.0 repository/environment audit and risks |
-| `docs/decisions/` | ADR-0001 kernel model, ADR-0002 language boundaries, ADR-0003 boot protocol, ADR-0004 repository/build |
+| `docs/decisions/` | ADR-0001 kernel model, ADR-0002 language boundaries, ADR-0003 boot protocol (superseded in part by ADR-0005), ADR-0004 repository/build, ADR-0005 UEFI + GNU GRUB 2 EFI boot path |
 | `docs/architecture/ABI.md` | Rust/C++/assembly C ABI contract |
 | `docs/architecture/DRIVER_MODEL.md` | Device/Bus/Driver/Class/Resource model (DESIGNED) |
 | `docs/architecture/MEMORY_MODEL.md` | Memory terminology, layers and mapping contract (DESIGNED) |
@@ -139,20 +138,16 @@ boot artifacts in `build/iso/` and `build/qemu/`.
 
 ## Limitations (Fusion 1.0.0)
 
-- **No boot validation:** no GRUB/QEMU boot has succeeded or produced
-  serial/debugcon logs; serial/debugcon markers and idle loop are untested at
-  runtime. The GRUB config, ISO/QEMU commands and log validator are prepared
-  and host-tested, but `grub-mkrescue`/`grub-file`/`xorriso` are missing and
-  QEMU is off `PATH` (direct `-kernel` does not support the Multiboot2 ELF).
+- QEMU/OVMF validation only; no physical hardware validation (QEMU evidence is
+  not physical-hardware validation).
 - No general memory subsystem: only temporary bootstrap page tables (4 GiB
   identity map, 2 MiB supervisor/writable pages); no PMM, VMM, heap or DMA.
 - No scheduler, SMP, user mode, syscalls, drivers, storage or networking.
-- UEFI/OVMF boot path is not implemented; no UEFI claim is made.
+- Native UEFI amd64 handoff (Multiboot2 tags 7 + 9) not implemented or
+  supported; deferred by ADR-0005.
 - `GPL-3.0-only` is adopted in manifests based on project direction; maintainer
   confirmation of the license policy is still pending (canonical GPL-3.0 text
   is in `LICENSE`).
-- ADR-0003 boot path (BIOS/i386 first, UEFI deferred) still awaits maintainer
-  confirmation per the Epoch 0.0.0 report.
 - `GlacierConfig` is documented only; no configurator exists.
 - No reproducibility comparison (two clean builds) has been executed; no CI
   configuration exists.

@@ -2,17 +2,17 @@
 
 - **Status:** Baseline architecture — updated for Fusion 1.0.0 scope/status
 - **Related ADRs:** ADR-0001 (kernel model), ADR-0002 (language boundaries),
-  ADR-0003 (boot protocol), ADR-0004 (repository/build foundation)
-- **Implementation status:** Fusion 1.0.0 Boot & CPU Foundation is implemented
-  and built on the host (`core/kernel` is a linked `no_std` ELF64 Multiboot2
-  kernel binary; `lib/glacier-boot` is a host-tested pure boot/CPU/ELF library;
+  ADR-0003 (boot protocol, superseded in part by ADR-0005), ADR-0004
+  (repository/build foundation), ADR-0005 (UEFI + GNU GRUB 2 EFI boot path)
+- **Implementation status:** Fusion 1.0.0 Boot & CPU Foundation is implemented,
+  built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated
+  (`core/kernel` is a linked `no_std` ELF64 Multiboot2 kernel binary;
+  `lib/glacier-boot` is a host-tested pure boot/CPU/ELF library;
   `tools/glacier-imagecheck` validates the image; GRUB config/ISO/QEMU harness
-  and `glacier-bootcheck` were added and host-tested). Host tests and ELF/header
-  checks pass, but **QEMU/GRUB boot validation is BLOCKED** (GRUB/xorriso
-  missing; QEMU present off `PATH`) and Fusion 1.0.0 is incomplete. No memory
-  manager, heap, scheduler, SMP, user
-  mode, syscalls, drivers or storage exist yet; see
-  `docs/releases/FUSION_1.0.0.md` and `docs/releases/FUSION_ROADMAP.md`.
+  and `glacier-bootcheck` added and validated against real QEMU logs). See
+  `docs/releases/FUSION_1.0.0.md` and `docs/releases/FUSION_ROADMAP.md`. No
+  memory manager, heap, scheduler, SMP, user mode, syscalls, drivers or storage
+  exist yet.
 
 ## 1. Identity and scope
 
@@ -121,10 +121,10 @@ Per ADR-0002:
 |---|---|---|---|
 | Docs, ADRs, requirements, test matrix, Fusion policies | UPDATED / written (docs) | pre-Fusion + 1.0.0 | `EPOCH_0.0.0.md`, `FUSION_1.0.0.md`, `FUSION_ROADMAP.md`, `VERSIONING.md`, `PATCH_POLICY.md` |
 | Build/verification foundation, toolchain doctor | IMPLEMENTED + BUILT + TESTED (host) | pre-Fusion + 1.0.0 | `verify` host pipeline passes; see `FUSION_1.0.0.md` |
-| GRUB 2 + Multiboot2 boot | IMPLEMENTED + BUILT + host ELF/header validated; config/ISO/QEMU harness + boot-log validator host-tested; runtime **NOT TESTED** | 1.0.0 | blocked on missing GRUB/xorriso; QEMU 11.2.0 present off `PATH` |
-| Early boot/entry trampoline, serial log, panic | IMPLEMENTED + BUILT + statically inspected; runtime **NOT TESTED** | 1.0.0 | long-mode trampoline, COM1 + debugcon, panic handler, controlled idle |
-| CPU foundation, GDT, TSS, IDT, exceptions | IMPLEMENTED + BUILT; policy TESTED (host); runtime **NOT TESTED** | 1.0.0 | CPUID policy, 48 IDT gates, fatal diagnostics with CR2 |
-| Interrupt controller, timer | IMPLEMENTED + BUILT (PIC remap + PIT 100 Hz); runtime **NOT TESTED** | 1.0.0 | legacy 8259 + PIT tick counter/heartbeat markers |
+| GRUB 2 + Multiboot2 boot | IMPLEMENTED + BUILT + host ELF/header validated; **QEMU/OVMF UEFI runtime validated** | 1.0.0 | `docs/releases/FUSION_1.0.0.md`; real serial/debugcon logs, advancing PIT heartbeats, exception/panic fault boots |
+| Early boot/entry trampoline, serial log, panic | IMPLEMENTED + BUILT + QEMU/OVMF validated | 1.0.0 | long-mode trampoline, COM1 + debugcon, panic handler (fault-panic boot exercised), controlled idle |
+| CPU foundation, GDT, TSS, IDT, exceptions | IMPLEMENTED + BUILT + QEMU/OVMF validated | 1.0.0 | CPUID policy, 48 IDT gates, fatal diagnostics with CR2; breakpoint self-test returned |
+| Interrupt controller, timer | IMPLEMENTED + BUILT + QEMU/OVMF validated (PIC remap + PIT 100 Hz baseline) | 1.0.0 | legacy 8259 + PIT tick counter/heartbeat markers |
 | Memory architecture (boot map summary, PMM, VMM, heap, DMA) | Parser/summary TESTED (host) + temporary bootstrap page tables only; PMM/VMM/heap/DMA PLANNED | 2.0.0 | no allocator or memory subsystem |
 | HAL, ACPI, PCI, GHD | DESIGNED (concepts) | 4.0.0 | no code |
 | Device model, driver framework, GDM | DESIGNED | 4.0.0 | no code |

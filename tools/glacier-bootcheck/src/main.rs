@@ -1,7 +1,7 @@
 //! `glacier-bootcheck` — validate Glacier Kernel Fusion 1.0.0 boot logs.
 //!
 //! Usage:
-//!   glacier-bootcheck --serial <path> [--debugcon <path>]
+//!   glacier-bootcheck --serial <path> [--debugcon <path>] [--mode <mode>]
 //!   glacier-bootcheck --help
 //!
 //! Exit codes:
@@ -15,18 +15,21 @@ use std::env;
 use std::fs;
 use std::process::ExitCode;
 
-use glacier_bootcheck::{CheckReport, check_debugcon, check_log};
+use glacier_bootcheck::{
+    CheckReport, check_debugcon, check_fault_debugcon, check_fault_log, check_log,
+};
 
 const HELP: &str = "\
 glacier-bootcheck — Glacier Kernel boot log validator (Fusion 1.0.0)
 
 USAGE:
-    glacier-bootcheck --serial <path> [--debugcon <path>]
+    glacier-bootcheck --serial <path> [--debugcon <path>] [--mode <mode>]
     glacier-bootcheck --help
 
 OPTIONS:
     --serial <path>     kernel COM1 log file to validate (required)
     --debugcon <path>   QEMU debugcon (port 0xE9) log file to validate (optional)
+    --mode <mode>       normal (default), fault-exception, or fault-panic
     --help              show this help
 
 EXIT CODES:
@@ -63,6 +66,7 @@ fn print_report(label: &str, report: &CheckReport) {
 fn main() -> ExitCode {
     let mut serial_path: Option<String> = None;
     let mut debugcon_path: Option<String> = None;
+    let mut mode = String::from("normal");
     let mut args = env::args().skip(1);
 
     while let Some(arg) = args.next() {
@@ -85,6 +89,13 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             },
+            "--mode" => match args.next() {
+                Some(value) => mode = value,
+                None => {
+                    eprintln!("glacier-bootcheck: --mode requires a value");
+                    return ExitCode::from(2);
+                }
+            },
             other => {
                 eprintln!("glacier-bootcheck: unknown argument '{other}'");
                 return ExitCode::from(2);
@@ -96,6 +107,15 @@ fn main() -> ExitCode {
         eprintln!("glacier-bootcheck: --serial <path> is required");
         return ExitCode::from(2);
     };
+    let fault_mode = match mode.as_str() {
+        "normal" => None,
+        "fault-exception" => Some("exception"),
+        "fault-panic" => Some("panic"),
+        other => {
+            eprintln!("glacier-bootcheck: unsupported --mode '{other}'");
+            return ExitCode::from(2);
+        }
+    };
 
     let serial_log = match read_lossy(&serial_path) {
         Ok(text) => text,
@@ -104,7 +124,10 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let serial_report = check_log(&serial_log);
+    let serial_report = match fault_mode {
+        Some(fault) => check_fault_log(&serial_log, fault),
+        None => check_log(&serial_log),
+    };
     print_report("serial", &serial_report);
 
     let mut passed = serial_report.passed;
@@ -117,7 +140,10 @@ fn main() -> ExitCode {
                 return ExitCode::from(2);
             }
         };
-        let debugcon_report = check_debugcon(&debugcon_log);
+        let debugcon_report = match fault_mode {
+            Some(fault) => check_fault_debugcon(&debugcon_log, fault),
+            None => check_debugcon(&debugcon_log),
+        };
         print_report("debugcon", &debugcon_report);
         passed &= debugcon_report.passed;
     }

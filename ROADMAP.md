@@ -9,11 +9,11 @@
 > the shared status vocabulary for historical reference; the Epoch sections
 > below are mapped into the Fusion milestones.
 >
-> **Current status (2026-12-23):** Fusion 1.0.0 is **INCOMPLETE / BLOCKED** —
-> implemented, built and host-tested (stages A-I), with GRUB config/ISO/QEMU
-> harness and boot-log validator prepared; GRUB/xorriso are missing (QEMU is
-> present off `PATH`), so no boot validation has been executed. No tag or
-> release exists.
+> **Current status (2026-12-23):** Fusion 1.0.0 is **ACCEPTED** — implemented,
+> built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated (real
+> serial/debugcon logs, advancing PIT heartbeats, controlled exception/panic
+> fault-injection boots); see `docs/releases/FUSION_1.0.0.md`. No tag or
+> release exists yet (maintainer authorization required).
 
 - **Version reset:** This generation uses a fresh Epoch numbering starting at
   `0.0.0`. Any previous generation numbering is intentionally not reused.
@@ -46,9 +46,9 @@ target, applicable tests ran, results are recorded, and limitations are stated.
 | Epoch | Title | Fusion mapping | Status | Notes |
 |---|---|---|---|---|
 | 0.0.0 | Foundation & Architecture Reset | pre-Fusion | **Done for maintainer review** (docs + tooling foundation; kernel not bootable at that time) | see `docs/releases/EPOCH_0.0.0.md` |
-| 0.1.0 | GRUB Boot Foundation | Fusion 1.0.0 | IMPLEMENTED/BUILT/host-TESTED; GRUB config/harness prepared; boot validation **BLOCKED** on missing GRUB/xorriso (QEMU present off `PATH`) | see `docs/releases/FUSION_1.0.0.md` |
-| 0.2.0 | CPU Foundation & Exceptions | Fusion 1.0.0 | IMPLEMENTED/BUILT/host policy TESTED; runtime **BLOCKED** | included in Fusion 1.0.0 |
-| 0.3.0 | Interrupts & Time Foundations | Fusion 1.0.0 | IMPLEMENTED/BUILT (PIC/PIT baseline); runtime **BLOCKED** | included in Fusion 1.0.0 |
+| 0.1.0 | GRUB Boot Foundation | Fusion 1.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF UEFI boot validated | see `docs/releases/FUSION_1.0.0.md` |
+| 0.2.0 | CPU Foundation & Exceptions | Fusion 1.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF validated | included in Fusion 1.0.0 |
+| 0.3.0 | Interrupts & Time Foundations | Fusion 1.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF validated | included in Fusion 1.0.0 |
 | 0.4.0 | Memory Architecture | Fusion 2.0.0 | DESIGNED (contract), PLANNED (code); Fusion 1.0.0 has bootstrap page tables + map summary only | algorithm ADR due before coding |
 | 0.5.0 | HAL & Hardware Discovery | Fusion 4.0.0 | DESIGNED (concepts), PLANNED (code) | |
 | 0.6.0 | Device Model & Driver Framework | Fusion 4.0.0 | DESIGNED (model), PLANNED (code) | |
@@ -82,9 +82,9 @@ decisions (license policy, ADR-0003 entry path, toolchain pin).
 
 **Implementation status:** code for the kernel ELF/header/entry/trampoline,
 boot parser, serial/debugcon, panic and controlled idle now exists and passes
-host-side validation/tests; real GRUB/QEMU boot validation is **BLOCKED** on
-missing tooling. See `docs/releases/FUSION_1.0.0.md`. The original Epoch
-objective and acceptance below remain the reference criteria.
+host-side validation/tests; real QEMU/OVMF UEFI + GRUB 2 EFI boot validation
+has been executed and recorded. See `docs/releases/FUSION_1.0.0.md`. The
+original Epoch objective and acceptance below remain the reference criteria.
 
 **Objective:** first verifiable boot via GRUB 2 + Multiboot2 i386 entry path.
 
@@ -102,27 +102,30 @@ classified separately; ELF and header inspected; boot report includes logs.
 Not in scope: UEFI/BIOS dual claim (BIOS path only; UEFI not tested and not
 claimed), GPU driver, multitasking, userland.
 
-**Prerequisite blocker:** provide `grub-mkrescue`, `grub-file` and `xorriso`
-and make QEMU (`qemu-system-x86_64` 11.2.0 exists off `PATH`) resolvable to
-`doctor -Boot`/harness (`scripts/glacier.ps1 doctor -Boot` currently fails).
+Acceptance evidence (recorded): QEMU/OVMF UEFI + GRUB 2 EFI boot executed
+2026-12-23; serial/debugcon logs with all Fusion 1 markers; advancing PIT
+heartbeats; controlled exception/panic fault-injection boots; exact commands,
+versions and SHA-256 hashes in `docs/releases/FUSION_1.0.0.md` and
+`build/qemu/qemu-minimal/<timestamp>/run.json`.
 
 ## Epoch 0.2.0 — CPU Foundation & Exceptions (folded into Fusion 1.0.0)
 
 **Implementation status:** CPUID policy, GDT/TSS, IDT and exception stubs are
-implemented and built, with host policy tests passing; runtime validation is
-**BLOCKED** on QEMU/GRUB tooling. See `docs/releases/FUSION_1.0.0.md`.
+implemented, built and QEMU/OVMF runtime validated. See
+`docs/releases/FUSION_1.0.0.md`.
 
 GDT, IDT, exception handlers with error-code handling, exception stacks,
 register-state diagnostics, TSS when needed, initial CPUID capability detection,
-interrupt enable/disable primitives, fatal-exception panic policy.
+interrupt enable/disable primitives, fatal-exception panic policy. Real
+breakpoint self-test executed and returned through the IDT in QEMU.
 Acceptance: tables loaded and validated; controlled exceptions testable and
 diagnosed without unexpected triple faults.
 
 ## Epoch 0.3.0 — Interrupts & Time Foundations (folded into Fusion 1.0.0)
 
 **Implementation status:** legacy PIC remap and PIT 100 Hz baseline are
-implemented and built; runtime ticks/EOI validation is **BLOCKED** on QEMU/GRUB
-tooling. See `docs/releases/FUSION_1.0.0.md`.
+implemented, built and QEMU/OVMF runtime validated (consistent PIT ticks,
+advancing heartbeats). See `docs/releases/FUSION_1.0.0.md`.
 
 Interrupt controller abstraction (legacy PIC only if needed; local APIC/IOAPIC
 as platform requires), timer baseline, EOI, masking/unmasking, basic IRQ

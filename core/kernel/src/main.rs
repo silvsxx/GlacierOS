@@ -5,11 +5,13 @@
 //!          [`asm`] validates nothing itself: it saves EAX/EBX, clears `.bss`,
 //!          installs bootstrap paging and enters long mode; this Rust entry
 //!          validates the boot magic/pointer, parses Multiboot2 boot info via
-//!          `glacier-boot`, applies the CPU policy, installs GDT/TSS/IDT/PIC/PIT
-//!          and enters controlled `hlt` idle with PIT ticks.
+//!          `glacier-boot`, applies the CPU policy, installs GDT/TSS/IDT/PIC/PIT,
+//!          runs a controlled breakpoint self-test and enters controlled `hlt`
+//!          idle with PIT ticks. The validated boot path is OVMF UEFI firmware
+//!          -> GRUB 2 EFI -> Multiboot2 (i386 handoff) -> kernel 32->64 entry.
 //! Version: Fusion 1.0.0 (workspace version 1.0.0)
-//! Status: IMPLEMENTED on the host (build + ELF/Multiboot2 + unit checks);
-//!         QEMU/GRUB boot validation is PENDING (tooling absent).
+//! Status: IMPLEMENTED and validated in QEMU/OVMF with GRUB 2 EFI (normal,
+//!         fatal-exception and panic fault-injection boots).
 //! Owner: Glacier Kernel maintainer
 //! Public API: `glacier_kernel_main` (assembly entry call target)
 //! Dependencies: `core`, `glacier-boot`; no `alloc`, no `std`, no external crates
@@ -25,9 +27,12 @@
 //! Security Invariants: boot info pointer is checked for null/alignment/range
 //!          and `total_size` bounds before any read; all boots stay in ring 0
 //! Tests: host unit tests in `lib/glacier-boot`; image validation in
-//!          `tools/glacier-imagecheck`; QEMU runtime tests pending tooling
+//!          `tools/glacier-imagecheck`; QEMU/OVMF UEFI runtime validation via
+//!          `scripts/glacier.ps1 iso` and `scripts/glacier.ps1 qemu` (including
+//!          exception/panic fault-injection boot modes)
 //! Known Limitations: no memory allocator, no scheduler, no SMP, no storage
-//!          drivers, no UEFI path; bootstrap identity map covers only 4 GiB
+//!          drivers, no native EFI amd64 kernel entry (GRUB uses Multiboot2
+//!          i386 handoff); bootstrap identity map covers only 4 GiB
 
 #![no_std]
 #![no_main]
@@ -133,10 +138,10 @@ fn print_cpu_info(info: &arch::CpuInfo) {
     kprintln!("GLACIER_CPU_OK");
 }
 
-fn print_memory_map(info: &BootInfo<'_>) {
+fn print_memory_map(info: &BootInfo<'_>) -> bool {
     let Some(map) = info.memory_map else {
-        kprintln!("GLACIER_MEMMAP_WARN not-present");
-        return;
+        kprintln!("GLACIER_MEMMAP_ERROR entries=0 error=not-present");
+        return false;
     };
     let mut regions = [MemoryRegion {
         base_addr: 0,
@@ -155,6 +160,7 @@ fn print_memory_map(info: &BootInfo<'_>) {
                 summary.acpi_reclaimable_bytes,
                 summary.total_bytes
             );
+            true
         }
         Err(error) => {
             kprintln!(
@@ -162,11 +168,12 @@ fn print_memory_map(info: &BootInfo<'_>) {
                 map.entry_count(),
                 error
             );
+            false
         }
     }
 }
 
-fn print_boot_info(info: &BootInfo<'_>, magic: u32, info_addr: u32) {
+fn print_boot_info(info: &BootInfo<'_>, magic: u32, info_addr: u32) -> bool {
     kprintln!(
         "GLACIER_BOOT_MAGIC_OK magic=0x{:08x} bootinfo=0x{:08x} total_size={}",
         magic,
@@ -176,15 +183,18 @@ fn print_boot_info(info: &BootInfo<'_>, magic: u32, info_addr: u32) {
     print_string_field("GLACIER_BOOTLOADER", info.bootloader_name);
     print_string_field("GLACIER_CMDLINE", info.command_line);
     kprintln!(
-        "GLACIER_BOOTINFO_OK modules={} framebuffer={} acpi_rsdp_v1={} acpi_rsdp_v2={} efi_bs_not_terminated={} unknown_tags_ignored={}",
+        "GLACIER_BOOTINFO_OK modules={} framebuffer={} acpi_rsdp_v1={} acpi_rsdp_v2={} efi_sys_i386={} efi_sys_amd64={} efi_mmap={} efi_bs_not_terminated={} unknown_tags_ignored={}",
         info.module_count,
         info.framebuffer.is_some(),
         info.acpi_rsdp_v1,
         info.acpi_rsdp_v2,
+        info.efi_i386_system_table,
+        info.efi_amd64_system_table,
+        info.efi_memory_map,
         info.efi_boot_services_not_terminated,
         info.unknown_tags_ignored
     );
-    print_memory_map(info);
+    print_memory_map(info)
 }
 
 /// C entry called by the 64-bit trampoline with RDI/RSI arguments.
@@ -207,6 +217,17 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
             arch::halt_forever();
         }
     };
+    if boot_info.efi_boot_services_not_terminated {
+        kprintln!("GLACIER_BOOT_FAIL stage=efi-services error=boot-services-not-terminated");
+        arch::halt_forever();
+    }
+    // Explicit QEMU fault-injection boot parameter for exception/panic path
+    // validation. Normal boots pass no parameter and never take these paths.
+    let selftest_fault = boot_info.command_line.and_then(|cmdline| {
+        cmdline
+            .split_whitespace()
+            .find_map(|token| token.strip_prefix("glacier.selftest="))
+    });
 
     let cpu = match arch::detect_cpu() {
         Ok(info) => info,
@@ -220,14 +241,44 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
     arch::init_descriptor_tables();
     kprintln!("GLACIER_GDT_OK code=0x08 data=0x10 tss=0x18 ist1=double-fault");
     kprintln!("GLACIER_IDT_OK vectors=0..47 double_fault_ist=1");
+    if arch::run_exception_selftest() {
+        kprintln!("GLACIER_SELFTEST_EXCEPTION_RETURNED vector=3");
+    } else {
+        kprintln!("GLACIER_BOOT_FAIL stage=exception-selftest error=handler-did-not-clear-state");
+        arch::halt_forever();
+    }
     arch::init_pic();
     kprintln!("GLACIER_PIC_OK remap=0x20/0x28 mask=0xfa/0xff");
-    let divisor = arch::init_pit(100);
+    let divisor = match arch::init_pit(100) {
+        Ok(divisor) => divisor,
+        Err(error) => {
+            kprintln!("GLACIER_BOOT_FAIL stage=pit error={}", error);
+            arch::halt_forever();
+        }
+    };
     kprintln!("GLACIER_PIT_CONFIGURED hz=100 divisor={}", divisor);
 
-    print_boot_info(&boot_info, magic, boot_info_addr);
+    if !print_boot_info(&boot_info, magic, boot_info_addr) {
+        kprintln!("GLACIER_BOOT_FAIL stage=memmap error=invalid-or-missing");
+        arch::halt_forever();
+    }
 
     kprintln!("GLACIER_BOOT_OK");
+    match selftest_fault {
+        Some("exception") => {
+            kprintln!("GLACIER_SELFTEST_FAULT mode=exception");
+            // SAFETY: intentionally illegal instruction to exercise the
+            // fatal exception path under an explicit test boot parameter.
+            unsafe {
+                core::arch::asm!("ud2", options(noreturn));
+            }
+        }
+        Some("panic") => {
+            kprintln!("GLACIER_SELFTEST_FAULT mode=panic");
+            panic!("glacier panic selftest");
+        }
+        _ => {}
+    }
     arch::enable_interrupts();
     kprintln!("GLACIER_IDLE_BEGIN");
 

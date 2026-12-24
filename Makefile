@@ -1,16 +1,18 @@
-# Glacier Kernel — Makefile task front-end (Fusion 1.0.0).
+# Glacier Kernel - Makefile task front-end (Fusion 1.0.0).
 #
 # All real logic lives in scripts/glacier.ps1; this Makefile only delegates so
-# there is a single source of truth. Targets exist only when they work today.
-# The script has iso/qemu/qemu-debug commands, but they remain absent here until
-# GRUB/xorriso boot tooling exists and an ISO/QEMU boot actually works.
+# there is a single source of truth. Boot targets build a UEFI+GRUB 2 EFI ISO
+# using project-local pinned tooling and validate it in QEMU/OVMF.
 
 PS := powershell -NoProfile -ExecutionPolicy Bypass -File scripts/glacier.ps1
 
-.PHONY: help doctor check fmt fmt-check clippy test probes build verify clean
+.PHONY: help boottools doctor check fmt fmt-check clippy test probes build verify iso qemu qemu-debug clean
 
 help:
 	@$(PS) help
+
+boottools:
+	@$(PS) boottools
 
 doctor:
 	@$(PS) doctor
@@ -38,6 +40,15 @@ build:
 
 verify:
 	@$(PS) verify
+
+iso:
+	@$(PS) iso
+
+qemu:
+	@$(PS) qemu
+
+qemu-debug:
+	@$(PS) qemu-debug
 
 clean:
 	@$(PS) clean

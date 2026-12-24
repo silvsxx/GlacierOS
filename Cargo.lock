@@ -27,3 +27,7 @@ version = "1.0.0"
 dependencies = [
  "glacier-boot",
 ]
+
+[[package]]
+name = "glacier-mkesp"
+version = "1.0.0"
