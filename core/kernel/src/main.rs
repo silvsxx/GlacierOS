@@ -36,14 +36,24 @@
 
 #![no_std]
 #![no_main]
+#![allow(static_mut_refs)]
 
 mod arch;
 mod asm;
+mod memory;
 mod serial;
 
 use core::panic::PanicInfo;
 
 use glacier_boot::multiboot2::{self, BootError, BootInfo, MemoryRegion, MemoryRegionKind};
+
+extern crate alloc;
+
+unsafe extern "C" {
+    /// End of `.bss`, defined by the linker script. All memory below this
+    /// address (kernel image, bootstrap page tables, stacks) is reserved.
+    static __bss_end: u8;
+}
 
 macro_rules! kprint {
     ($($arg:tt)*) => {
@@ -261,6 +271,36 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
     if !print_boot_info(&boot_info, magic, boot_info_addr) {
         kprintln!("GLACIER_BOOT_FAIL stage=memmap error=invalid-or-missing");
         arch::halt_forever();
+    }
+
+    // Initialize the real memory subsystem (PMM + VMM + kernel heap). The
+    // bootstrap identity map is still active here; memory_init switches the
+    // kernel to its own page tables before returning.
+    let reserved_end = core::ptr::addr_of!(__bss_end) as usize as u64;
+    let mut regions = [MemoryRegion {
+        base_addr: 0,
+        length: 0,
+        kind: MemoryRegionKind::Reserved,
+    }; 64];
+    let mut region_count = 0;
+    if let Some(map) = &boot_info.memory_map {
+        for entry in map.iter() {
+            if region_count < regions.len() {
+                regions[region_count] = MemoryRegion {
+                    base_addr: entry.base_addr,
+                    length: entry.length,
+                    kind: MemoryRegionKind::from_type(entry.region_type),
+                };
+                region_count += 1;
+            }
+        }
+    }
+    match unsafe { memory::memory_init(&regions[..region_count], reserved_end) } {
+        Ok(()) => kprintln!("GLACIER_MEMORY_OK"),
+        Err(error) => {
+            kprintln!("GLACIER_BOOT_FAIL stage=memory error={:?}", error);
+            arch::halt_forever();
+        }
     }
 
     kprintln!("GLACIER_BOOT_OK");

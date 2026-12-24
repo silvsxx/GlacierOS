@@ -1,10 +1,10 @@
 # Glacier Kernel — Memory Model
 
-- **Status:** DESIGNED (terminology and contracts); no memory-management
-  subsystem exists yet. Fusion 1.0.0 provides only temporary bootstrap page
-  tables (4 GiB identity map) and a host-tested memory-map summary; PMM/VMM/heap
-  implementation begins in Fusion 2.0.0.
-- **Releases:** 0.0.0 (design), Fusion 2.0.0 (implementation planned)
+- **Status:** DESIGNED (terminology and contracts); ADR-0006 accepted; PMM/VMM/heap
+  implementation begins in Fusion 2.0.0. Fusion 1.0.0 provides only temporary
+  bootstrap page tables (4 GiB identity map) and a host-tested memory-map
+  summary.
+- **Releases:** 0.0.0 (design), Fusion 2.0.0 (implementation)
 - **Related requirements:** see `GLK-MM-*` in `docs/requirements/TRACEABILITY.md`
   (planned identifiers) and test cases `MM-*` in `docs/testing/TEST_MATRIX.md`.
 

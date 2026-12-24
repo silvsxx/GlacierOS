@@ -17,6 +17,8 @@ use core::arch::x86_64::__cpuid;
 use core::ptr::{addr_of, addr_of_mut};
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use crate::memory::vmm::VirtAddr;
+
 use glacier_boot::cpu::{
     self, CpuCapabilities, CpuPolicyError, CpuPolicyReport, OPTIONAL_FEATURES,
 };
@@ -374,6 +376,17 @@ pub fn halt_once() {
     // SAFETY: `hlt` is privileged and interrupts are enabled in the idle loop.
     unsafe {
         core::arch::asm!("hlt", options(nomem, nostack, preserves_flags));
+    }
+}
+
+/// Invalidate a single TLB entry for the given virtual address.
+///
+/// Called by the VMM after changing any active mapping.
+pub fn invlpg(vaddr: VirtAddr) {
+    // SAFETY: `invlpg` is privileged and valid in ring 0; `vaddr` is a virtual
+    // address in the current address space.
+    unsafe {
+        core::arch::asm!("invlpg [rax]", in("rax") vaddr.as_u64(), options(nomem, nostack));
     }
 }
 

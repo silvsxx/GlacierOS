@@ -49,7 +49,7 @@ target, applicable tests ran, results are recorded, and limitations are stated.
 | 0.1.0 | GRUB Boot Foundation | Fusion 1.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF UEFI boot validated | see `docs/releases/FUSION_1.0.0.md` |
 | 0.2.0 | CPU Foundation & Exceptions | Fusion 1.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF validated | included in Fusion 1.0.0 |
 | 0.3.0 | Interrupts & Time Foundations | Fusion 1.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF validated | included in Fusion 1.0.0 |
-| 0.4.0 | Memory Architecture | Fusion 2.0.0 | DESIGNED (contract), PLANNED (code); Fusion 1.0.0 has bootstrap page tables + map summary only | algorithm ADR due before coding |
+| 0.4.0 | Memory Architecture | Fusion 2.0.0 | IMPLEMENTED/BUILT/TESTED + QEMU/OVMF validated (PMM/VMM/heap) | see `docs/releases/FUSION_2.0.0.md` |
 | 0.5.0 | HAL & Hardware Discovery | Fusion 4.0.0 | DESIGNED (concepts), PLANNED (code) | |
 | 0.6.0 | Device Model & Driver Framework | Fusion 4.0.0 | DESIGNED (model), PLANNED (code) | |
 | 0.7.0 | Execution, Scheduler & SMP | Fusion 3.0.0 | PLANNED | |
@@ -133,14 +133,19 @@ dispatch, interrupt-context rules, diagnostic logs.
 Acceptance: consistent timer ticks; controlled interrupt enable/disable; IRQs
 acknowledged/finalized; handler context constraints respected.
 
-## Epoch 0.4.0 — Memory Architecture
+## Epoch 0.4.0 — Memory Architecture (folded into Fusion 2.0.0)
+
+**Implementation status:** PMM (bitmap frame allocator), VMM (4-level page
+tables with permissions), and kernel heap (linked-list allocator +
+`GlobalAlloc`) are implemented, built and QEMU/OVMF runtime validated. See
+`docs/releases/FUSION_2.0.0.md`.
 
 Validated Multiboot2 memory map parser and normalization, reservations,
 physical frame allocator, paging/mapping with permissions, TLB invalidation,
 kernel heap, OOM diagnostics, alignment/bounds/overflow tests.
 Acceptance: available vs reserved memory correct; frame invariants hold;
 mappings verified; page protection works where implemented; heap tested; logs
-and evidence saved. PMM/heap algorithm choice recorded in an ADR first.
+and evidence saved. PMM/heap algorithm choice recorded in ADR-0006.
 
 ## Epoch 0.5.0 — HAL & Hardware Discovery
 

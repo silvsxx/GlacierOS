@@ -125,7 +125,7 @@ Per ADR-0002:
 | Early boot/entry trampoline, serial log, panic | IMPLEMENTED + BUILT + QEMU/OVMF validated | 1.0.0 | long-mode trampoline, COM1 + debugcon, panic handler (fault-panic boot exercised), controlled idle |
 | CPU foundation, GDT, TSS, IDT, exceptions | IMPLEMENTED + BUILT + QEMU/OVMF validated | 1.0.0 | CPUID policy, 48 IDT gates, fatal diagnostics with CR2; breakpoint self-test returned |
 | Interrupt controller, timer | IMPLEMENTED + BUILT + QEMU/OVMF validated (PIC remap + PIT 100 Hz baseline) | 1.0.0 | legacy 8259 + PIT tick counter/heartbeat markers |
-| Memory architecture (boot map summary, PMM, VMM, heap, DMA) | Parser/summary TESTED (host) + temporary bootstrap page tables only; PMM/VMM/heap/DMA PLANNED | 2.0.0 | no allocator or memory subsystem |
+| Memory architecture (boot map summary, PMM, VMM, heap, DMA) | IMPLEMENTED + BUILT + QEMU/OVMF validated (PMM bitmap, VMM 4-level page tables with permissions, kernel heap + GlobalAlloc); DMA PLANNED | 2.0.0 | `docs/releases/FUSION_2.0.0.md`; real GLACIER_PMM/VMM/HEAP_OK markers in QEMU |
 | HAL, ACPI, PCI, GHD | DESIGNED (concepts) | 4.0.0 | no code |
 | Device model, driver framework, GDM | DESIGNED | 4.0.0 | no code |
 | Threads, scheduler, sync, SMP | PLANNED | 3.0.0 | no code |

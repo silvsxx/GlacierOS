@@ -5,7 +5,7 @@
 - **Base commit audited:** `036822a` (`Fusion 1.0.0: prepare GRUB/QEMU boot harness and log validator (boot still blocked)`); Fusion 1.0.0 completion committed on `aurora` after the audit
 - **Remote:** `origin` = `https://github.com/silvsxx/GlacierOS.git` (`origin/main` still at `a6be7b2`)
 - **Audit authority:** Master Development & Release Directive (UEFI + GNU GRUB 2 EFI + bootable ISO in QEMU with OVMF/edk2 required for Fusion 1.0.0)
-- **Overall status:** Fusion 1.0.0 **ACCEPTED** (QEMU/OVMF UEFI + GRUB 2 EFI boot validated; see `docs/releases/FUSION_1.0.0.md`). No Fusion 2-10, Aurora or Glacier Kernel 1.0.0 subsystem exists yet. No release tags exist.
+- **Overall status:** Fusion 1.0.0 **ACCEPTED** and Fusion 2.0.0 **ACCEPTED** (both QEMU/OVMF UEFI + GRUB 2 EFI boot validated; see `docs/releases/FUSION_1.0.0.md` and `docs/releases/FUSION_2.0.0.md`). No Fusion 3-10, Aurora or Glacier Kernel 1.0.0 subsystem exists yet. No release tags exist.
 
 ## 1. Audit method and evidence run
 
@@ -269,9 +269,14 @@ finish Fusion 1.0.0 genuinely and sequentially, then continue one accepted miles
   boot logs are recorded (`build/qemu/qemu-minimal/*/`), runtime exception and panic tests
   are validated, and ADR-0005 supersedes the boot-path portion of ADR-0003. See
   `docs/releases/FUSION_1.0.0.md` for exact commands, versions, hashes and log paths.
+- Fusion 2.0.0 is **ACCEPTED**: PMM (bitmap frame allocator), VMM (4-level page tables with
+  permissions) and kernel heap (linked-list allocator + `GlobalAlloc`) are implemented,
+  built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated. Real serial/debugcon
+  logs show `GLACIER_PMM_OK`, `GLACIER_VMM_OK`, `GLACIER_HEAP_OK`, `GLACIER_MEMORY_OK`.
+  ADR-0006 documents the memory architecture. See `docs/releases/FUSION_2.0.0.md`.
 - The boot blocker (missing GRUB/xorriso, no admin install) is **resolved project-locally**:
   pinned, SHA-256-verified boot tooling plus a deterministic ESP/ISO builder and UEFI QEMU
   harness produce reproducible artifacts without global installs or admin rights.
-- Fusion 2-10, Aurora and Glacier Kernel 1.0.0 are **not started / not complete**. No
+- Fusion 3-10, Aurora and Glacier Kernel 1.0.0 are **not started / not complete**. No
   release/tag exists. Overall status remains **INCOMPLETE** for the full mission; Fusion
-  1.0.0 alone is accepted. Proceed sequentially to Fusion 2.0.0 (Memory).
+  1.0.0 and 2.0.0 are accepted. Proceed sequentially to Fusion 3.0.0 (Execution/Scheduler/SMP).

@@ -6,6 +6,57 @@ the spirit of Keep a Changelog; versions follow the Fusion roadmap in
 This changelog starts fresh at the new-generation `0.0.0`; no prior generation
 entries exist.
 
+## [2.0.0] — UNRELEASED (ACCEPTED) — Fusion 2.0.0: Memory Architecture
+
+> Not released, not tagged. Fusion 2.0.0 is complete and accepted: implemented,
+> built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated. Real serial
+> and debugcon boot logs show PMM (`GLACIER_PMM_OK`), VMM (`GLACIER_VMM_OK`),
+> heap (`GLACIER_HEAP_OK`) and full memory subsystem (`GLACIER_MEMORY_OK`)
+> initialized, replacing the temporary bootstrap identity map
+> (see `docs/releases/FUSION_2.0.0.md`). QEMU evidence is not physical-hardware
+> validation. See `docs/releases/FUSION_2.0.0.md`.
+
+### Added
+
+- Physical Memory Manager (`core/kernel/src/memory/pmm.rs`): bitmap frame
+  allocator over normalized Multiboot2 usable regions; kernel image, bootstrap
+  page tables, stacks and bitmap reserved; `pmm_alloc_frame`/`pmm_dealloc_frame`
+  with double-free detection; OOM returns `None`.
+- Virtual Memory Manager (`core/kernel/src/memory/vmm.rs`): 4-level x86_64
+  page tables (PML4→PDPT→PD→PT), 4 KiB pages; `vmm_map_page`/`vmm_unmap_page`
+  with explicit permissions (R/W, X/NX, user/supervisor); TLB invalidation via
+  `invlpg`; CR3 address-space switch.
+- Kernel heap (`core/kernel/src/memory/heap.rs`): page-backed linked-list
+  allocator over PMM/VMM; `GlobalAlloc` integration (`Box`, `Vec`);
+  coalescing free blocks; OOM returns `None`.
+- Memory subsystem integration (`core/kernel/src/memory/mod.rs`):
+  `memory_init` sequences PMM→VMM→heap; bootstrap identity map replaced;
+  kernel switches to its own page tables; `GLACIER_PMM_OK`,
+  `GLACIER_VMM_OK`, `GLACIER_HEAP_OK`, `GLACIER_MEMORY_OK` markers.
+- ADR-0006 (Memory Architecture) documenting PMM/VMM/heap design.
+- Updated `docs/architecture/MEMORY_MODEL.md`, `docs/architecture/ARCHITECTURE.md`,
+  `docs/releases/FUSION_ROADMAP.md`, `docs/releases/MASTER_COMPLETION_AUDIT.md`,
+  `docs/requirements/TRACEABILITY.md`.
+
+### Verified (host + QEMU/OVMF UEFI boot)
+
+- `scripts/glacier.ps1 verify` passed (2026-12-24): doctor, fmt-check, check,
+  clippy `-D warnings`, `glacier-boot` 28/28 tests, `glacier-doctor` 6/6 tests,
+  `glacier-imagecheck` 0 tests, `glacier-bootcheck` 16/16 tests,
+  `glacier-mkesp` 8/8 tests, release build of host tools and kernel ELF,
+  ELF audit (ELF64 EXEC x86_64, entry `0x100018`, 4 PT_LOAD, no undefined
+  symbols, no relocations), `glacier-imagecheck` OK
+  (45,952 bytes), C++20/asm toolchain probes.
+- QEMU/OVMF UEFI boot validation (QEMU 11.2.0, OVMF/edk2, machine q35,
+  qemu64, 1 vCPU, 256 MiB, TCG; serial COM1 + debugcon port 0xE9):
+  - Normal boot: `classification: PASS` — `GLACIER_PMM_OK`,
+    `GLACIER_VMM_OK`, `GLACIER_HEAP_OK`, `GLACIER_MEMORY_OK`, `GLACIER_BOOT_OK`,
+    `GLACIER_IDLE_BEGIN`, `GLACIER_PIT_OK ticks=10 hz=100`, advancing
+    `GLACIER_HEARTBEAT ticks=110/210`; debugcon mirror present;
+    `run.json` at `build/qemu/qemu-minimal/20261224-010422/run.json`.
+- Controlled fault-injection boots (exception/panic from Fusion 1.0.0) continue
+  to pass with the memory subsystem active.
+
 ## [1.0.0] — UNRELEASED (ACCEPTED) — Fusion 1.0.0: Boot & CPU Foundation
 
 > Not released, not tagged. Fusion 1.0.0 is complete and accepted: implemented,
