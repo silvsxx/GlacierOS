@@ -5,18 +5,20 @@ Glacier Kernel is the original, standalone kernel at the foundation of the futur
 code. Linux documentation is used only as a conceptual reference for subsystem
 organization, device-model concepts, configuration and build organization.
 
-> **Current status: Fusion 1.0.0 — Boot & CPU Foundation (ACCEPTED).**
-> The x86_64 Multiboot2 kernel image is implemented, builds cleanly and passes
-> host-side ELF/Multiboot2 validation and unit tests (stages A-I: linker/ELF,
-> Multiboot2 header, 32-to-64-bit trampoline, validated boot-info parser,
-> serial/debugcon logging, panic, CPUID/GDT/TSS/IDT, exceptions, PIC/PIT and
-> controlled idle). **QEMU/OVMF UEFI + GRUB 2 EFI boot has been executed and
-> validated**: real serial and debugcon logs show all Fusion 1 markers,
-> advancing PIT heartbeats, controlled idle, plus controlled exception/panic
-> fault-injection boots (see `docs/releases/FUSION_1.0.0.md`). QEMU evidence is
-> not physical-hardware validation. There is no memory manager, heap, DMA,
-> scheduler, SMP, user mode, syscall, driver or storage subsystem yet (planned
-> for Fusion 2.0.0-5.0.0).
+> **Current status: Fusion 3.0.0 — Execution, Scheduler & SMP (ACCEPTED).**
+> Fusion 1.0.0 (Boot & CPU Foundation), Fusion 2.0.0 (Memory Architecture:
+> PMM/VMM/heap) and Fusion 3.0.0 (Execution, Scheduler & SMP: threads, run
+> queue, scheduler tick, idle thread, spinlock/mutex/wait queue) are all
+> implemented, built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot
+> validated. Real serial and debugcon logs show all Fusion 1 markers, PMM/VMM/
+> heap markers (`GLACIER_PMM_OK`, `GLACIER_VMM_OK`, `GLACIER_HEAP_OK`),
+> scheduler markers (`GLACIER_SCHED_OK`, `GLACIER_SCHED_THREAD_OK`), advancing
+> PIT heartbeats, plus controlled exception/panic fault-injection boots (see
+> `docs/releases/FUSION_1.0.0.md`, `docs/releases/FUSION_2.0.0.md`,
+> `docs/releases/FUSION_3.0.0.md`). QEMU evidence is not physical-hardware
+> validation. There is no memory manager beyond PMM/VMM/heap, no SMP beyond a
+> single CPU, no user mode, syscalls, drivers or storage subsystem yet (planned
+> for Fusion 4.0.0-5.0.0).
 
 ## What is in this repository today
 
