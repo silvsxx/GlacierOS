@@ -1,0 +1,15 @@
+[package]
+name = "glacier-doctor"
+description = "Host-side toolchain verifier for the Glacier Kernel workspace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "glacier-doctor"
+path = "src/main.rs"

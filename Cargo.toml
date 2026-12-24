@@ -1,0 +1,26 @@
+# Glacier Kernel workspace.
+#
+# This workspace deliberately separates host-side tooling from the freestanding
+# kernel crate. See docs/architecture/BUILD_SYSTEM.md and
+# docs/decisions/ADR-0002-language-boundaries.md.
+#
+# Epoch 0.0.0 contains no bootable kernel: glacier-kernel is a minimal
+# freestanding scaffold that proves the target/toolchain configuration only.
+
+[workspace]
+resolver = "3"
+members = [
+    "core/kernel",
+    "tools/glacier-doctor",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-only"
+publish = false
+
+[profile.release]
+panic = "abort"
+opt-level = "s"

@@ -1,0 +1,4 @@
+# Keep all generated artifacts out of the source tree.
+# See docs/architecture/BUILD_SYSTEM.md for the build layout.
+[build]
+target-dir = "build/cargo"
