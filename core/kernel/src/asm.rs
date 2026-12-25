@@ -284,6 +284,59 @@ isr_common:
     add rsp, 16
     iretq
 
+/* ---- Context switch (Fusion 6.0.0) ----
+ * Saves callee-saved registers of current thread, switches stack pointer,
+ * restores registers of next thread.
+ * Called from scheduler_dispatch. RDI = old TCB ptr, RSI = new TCB ptr.
+ * Both TCBs must be valid pointers.
+ * SwitchFrame layout (offset from TCB start):
+ *   rsp at offset 0x68 (SwitchFrame.rsp)
+*/
+.section .text.context_switch, "ax"
+.code64
+.global context_switch
+context_switch:
+    /* Save current thread's callee-saved registers */
+    push rax
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+
+    /* Save current stack pointer into current TCB's SwitchFrame.rsp (offset 0x68) */
+    mov [rdi + 0x68], rsp
+
+    /* Switch stack pointer to new thread's SwitchFrame.rsp */
+    mov rsp, [rsi + 0x68]
+
+    /* Restore callee-saved registers of new thread */
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rax
+
+    /* Return to new thread's RIP */
+    ret
+
 /* ---- Stub address table consumed by the IDT setup ---- */
 .section .rodata
 .align 8

@@ -94,6 +94,7 @@ unsafe extern "C" {
     fn glacier_load_tr(selector: u16);
     fn glacier_read_cr2() -> u64;
     fn glacier_halt_forever() -> !;
+    pub unsafe fn context_switch(current: *mut u8, next: *mut u8);
 }
 
 fn cpuid(leaf: u32) -> (u32, u32, u32, u32) {

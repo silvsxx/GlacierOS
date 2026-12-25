@@ -40,7 +40,7 @@ static READY_COUNT: AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static mut IDLE_TCB: Option<ThreadControlBlock> = None;
 
 /// Static TCB pool for thread creation (avoids heap dependency).
-static mut TCB_POOL: [Option<ThreadControlBlock>; 8] = [const { None }; 8];
+static mut TCB_POOL: [Option<ThreadControlBlock>; 64] = [const { None }; 64];
 static mut TCB_POOL_NEXT: usize = 0;
 
 // ---------------------------------------------------------------------------
@@ -308,8 +308,11 @@ pub(crate) unsafe fn scheduler_dispatch() {
         return;
     }
 
-    // NOTE: Full context switch assembly is deferred to a later iteration.
-    // For now, just switch the current thread pointer.
+    // Perform real context switch: save current registers, switch stack,
+    // restore next thread registers.
+    unsafe {
+        crate::arch::context_switch(current as *mut u8, next_ptr as *mut u8);
+    }
     set_current_thread(next_ptr);
 }
 
