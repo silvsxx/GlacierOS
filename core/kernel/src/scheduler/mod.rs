@@ -29,9 +29,9 @@
 
 mod scheduler;
 mod sync;
-mod tcb;
+pub mod tcb;
 
-pub use scheduler::{scheduler_init, thread_create, thread_exit, thread_yield};
+pub use scheduler::{scheduler_init, thread_create, thread_exit, thread_yield, scheduler_tick_init};
 pub use tcb::{ThreadId, ThreadPriority};
 
 use core::sync::atomic::{AtomicU64, Ordering};

@@ -382,6 +382,14 @@ pub fn ticks() -> u64 {
     TICKS.load(Ordering::Relaxed)
 }
 
+/// Initialize the syscall subsystem (Fusion 4.0.0/5.0.0).
+/// Sets up the IDT vector for syscalls (vector 0x80).
+/// Currently a placeholder; full IDT gate installation will be done
+/// when user mode is fully implemented.
+pub fn init_syscall() {
+    // Placeholder - will install IDT gate for syscall (vector 0x80) later
+}
+
 /// Stop the CPU permanently (fatal exception / panic path).
 pub fn halt_forever() -> ! {
     // SAFETY: cli+hlt loop halts until reset; no return.

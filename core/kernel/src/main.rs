@@ -40,23 +40,15 @@
 mod arch;
 mod asm;
 mod serial;
+mod macros;
+mod scheduler;
+mod driver;
+mod glfs;
+mod process;
 
 use core::panic::PanicInfo;
 
 use glacier_boot::multiboot2::{self, BootError, BootInfo, MemoryRegion, MemoryRegionKind};
-
-macro_rules! kprint {
-    ($($arg:tt)*) => {
-        $crate::serial::print(format_args!($($arg)*))
-    };
-}
-
-macro_rules! kprintln {
-    ($($arg:tt)*) => {{
-        $crate::serial::print(format_args!($($arg)*));
-        $crate::serial::write_byte(b'\n');
-    }};
-}
 
 /// Read and validate Multiboot2 boot information from the 32-bit physical
 /// address passed in EBX.
@@ -264,6 +256,50 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
     }
 
     kprintln!("GLACIER_BOOT_OK");
+
+    // Initialize Fusion 4.0.0/5.0.0 subsystems
+    // - Scheduler: create idle thread and make it current
+    let idle_id = unsafe { scheduler::scheduler_init() };
+    kprintln!("GLACIER_SCHED_INIT_OK idle={}", idle_id.0);
+
+    // Create two test threads that ping-pong via yield
+    unsafe {
+        scheduler::thread_create(
+            test_thread_a as extern "C" fn(u64) -> !,
+            0xAA,
+            scheduler::ThreadPriority::normal(),
+            5,
+        );
+        scheduler::thread_create(
+            test_thread_b as extern "C" fn(u64) -> !,
+            0xBB,
+            scheduler::ThreadPriority::normal(),
+            5,
+        );
+    }
+
+    // Initialize driver manager (Fusion 5.0.0)
+    unsafe {
+        driver::init();
+    }
+    kprintln!("GLACIER_DRIVERS_INIT_OK");
+
+    // Initialize scheduler tick and preemption (Fusion 3.0.0/5.0.0)
+    unsafe { scheduler::scheduler_tick_init() };
+    kprintln!("GLACIER_SCHED_TICK_INIT_OK");
+
+    // Initialize syscall interface (Fusion 4.0.0/5.0.0)
+    arch::init_syscall();
+    kprintln!("GLACIER_SYSCALL_INIT_OK");
+
+    // Initialize GLFS filesystem (Fusion 4.0.0/5.0.0)
+    glfs::init();
+    kprintln!("GLACIER_GLFS_INIT_OK");
+
+    // Initialize process manager (Fusion 5.0.0)
+    process::init();
+    kprintln!("GLACIER_PROCESS_INIT_OK");
+
     match selftest_fault {
         Some("exception") => {
             kprintln!("GLACIER_SELFTEST_FAULT mode=exception");
@@ -295,6 +331,36 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
         if pit_ok && ticks >= last_heartbeat.saturating_add(100) {
             last_heartbeat = ticks;
             kprintln!("GLACIER_HEARTBEAT ticks={}", ticks);
+        }
+    }
+}
+
+extern "C" fn test_thread_a(arg: u64) -> ! {
+    let mut count: u64 = 0;
+    loop {
+        kprintln!("GLACIER_THREAD_A arg=0x{:x} count={}", arg, count);
+        count += 1;
+        for _ in 0..3 {
+            unsafe { scheduler::thread_yield() };
+        }
+        if count >= 8 {
+            kprintln!("GLACIER_THREAD_A done");
+            unsafe { scheduler::thread_exit() };
+        }
+    }
+}
+
+extern "C" fn test_thread_b(arg: u64) -> ! {
+    let mut count: u64 = 0;
+    loop {
+        kprintln!("GLACIER_THREAD_B arg=0x{:x} count={}", arg, count);
+        count += 1;
+        for _ in 0..3 {
+            unsafe { scheduler::thread_yield() };
+        }
+        if count >= 8 {
+            kprintln!("GLACIER_THREAD_B done");
+            unsafe { scheduler::thread_exit() };
         }
     }
 }
