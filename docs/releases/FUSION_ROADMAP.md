@@ -17,8 +17,8 @@
 | **1.0.0** | Boot & CPU Foundation | Real x86_64 Multiboot2 kernel image; 32-to-64-bit entry trampoline; validated boot-info parser; early serial/debugcon logging; panic; CPUID policy; GDT/TSS/IDT; exceptions; PIC/PIT baseline; controlled idle | **ACCEPTED** — implemented, built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated; real serial/debugcon logs with all Fusion 1 markers, advancing PIT heartbeats, and controlled exception/panic fault-injection boots; see `docs/releases/FUSION_1.0.0.md` |
 | **2.0.0** | Memory | Physical frame allocator (PMM), virtual memory manager (VMM) with permissions, kernel heap, reservations from the Multiboot2 memory map, OOM and fault handling | **ACCEPTED** — implemented, built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated with PMM/VMM/heap active; real serial/debugcon logs with `GLACIER_PMM_OK`, `GLACIER_VMM_OK`, `GLACIER_HEAP_OK`, `GLACIER_MEMORY_OK`; see `docs/releases/FUSION_2.0.0.md` |
 | **3.0.0** | Execution, Scheduler & SMP | Thread model, kernel stacks, context switching, scheduler, synchronization primitives, per-CPU data, AP startup and SMP coordination | **ACCEPTED** — implemented, built, host-tested and QEMU/OVMF UEFI + GRUB 2 EFI boot validated with scheduler/threads active; real serial/debugcon logs with `GLACIER_SCHED_OK`, `GLACIER_SCHED_THREAD_OK`, `GLACIER_MEMORY_OK`; see `docs/releases/FUSION_3.0.0.md` |
-| **4.0.0** | Isolation, Processes & Hardware | Ring 3, user address spaces, syscalls, validated ELF loading, process model, HAL/ACPI/PCI discovery, device model and driver framework, storage/block foundation | PLANNED |
-| **5.0.0** | Integration, Storage & Stabilization | Subsystem integration, storage stack, regression/QEMU matrix, stability, audits, performance baseline and release-candidate hardening | PLANNED |
+| **4.0.0** | Isolation, Processes & Hardware | Ring 3, user address spaces, syscalls, validated ELF loading, process model, HAL/ACPI/PCI discovery, device model and driver framework, storage/block foundation | IN PROGRESS |
+| **5.0.0** | Integration, Storage & Stabilization | Subsystem integration, storage stack, regression/QEMU matrix, stability, audits, performance baseline and release-candidate hardening | IN PROGRESS |
 
 Fusion milestones are sequential. A later milestone is not started before the
 previous milestone's acceptance evidence is recorded and its blockers are
@@ -70,7 +70,7 @@ validation does not substitute for a real GRUB/Multiboot2 boot in QEMU; Fusion
 
 ## 4. Relationship to the original Epoch roadmap
 
-The original `ROADMAP.md` planned Epoch 0.1.0 through 0.9.x and Kernel 1.0.0.
+The original `ROADMAP.md` IN PROGRESS Epoch 0.1.0 through 0.9.x and Kernel 1.0.0.
 The Fusion series reorganizes the same engineering scope into five larger
 milestones without discarding any requirement:
 
