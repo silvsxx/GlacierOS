@@ -57,39 +57,38 @@ pub extern "C" fn rust_kernel_syscall() -> i64 {
         3 => handle_glfs_read(args) as i64,
         4 => handle_glfs_write(args) as i64,
         5 => handle_glfs_stat(args) as i64,
-        5 => handle_glfs_mkdir(args) as i64, // reuse stat number
-        6 => handle_glfs_rmdir(args) as i64,
+        6 => handle_glfs_mkdir(args) as i64,
         7 => handle_glfs_unlink(args) as i64,
+        8 => handle_glfs_unlink(args) as i64,
         _ => -1, // Unknown syscall
     }
 }
-
 /// Dispatch a syscall number to its handler.
 fn dispatch_syscall(_num: u64, _args: &SyscallArgs) -> i64 {
     -1 // Not implemented yet
 }
-
 /// Basic syscall handlers (kernel-only, no user mode yet)
 fn handle_glfs_open(_args: &SyscallArgs) -> i64 {
     0
 }
-
 fn handle_glfs_close(_args: &SyscallArgs) -> i64 {
     0
 }
-
 fn handle_glfs_read(_args: &SyscallArgs) -> i64 {
     0
 }
-
 fn handle_glfs_write(_args: &SyscallArgs) -> i64 {
     0
 }
-
 fn handle_glfs_stat(_args: &SyscallArgs) -> i64 {
     0
 }
-
+fn handle_glfs_mkdir(_args: &SyscallArgs) -> i64 {
+    0
+}
+fn handle_glfs_unlink(_args: &SyscallArgs) -> i64 {
+    0
+}
 /// Initialize the syscall subsystem. Sets up the IDT vector for syscalls.
 /// Currently a no-op; full IDT gate installation will be done in a later iteration.
 pub fn init_syscall() {

@@ -14,4 +14,5 @@ rustflags = [
     "-C", "panic=abort",
     "-C", "force-frame-pointers=yes",
     "-C", "link-arg=-Tcore/kernel/linker.ld",
+    "-C", "link-arg=-entry:_start32",
 ]

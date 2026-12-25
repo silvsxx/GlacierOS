@@ -7,14 +7,15 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+
 [lib]
 path = "src/lib.rs"
 crate-type = ["rlib"]
-# Host-side unit tests live in host-testable workspace members
-# (lib/glacier-boot, tools/glacier-doctor). The kernel binary itself is
-# validated by static ELF/header checks and (when available) QEMU boot tests.
-test = false
-doctest = false
 
 [[bin]]
 name = "glacier-kernel"

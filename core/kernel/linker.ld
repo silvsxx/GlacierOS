@@ -1,6 +1,14 @@
 /* Glacier Kernel linker script (Fusion 1.0.0).
  *
- * Entry point set via rustflags */
+ * Loads the kernel at the conventional 1 MiB physical address. The
+ * Multiboot2 header is kept in the first loadable segment so GRUB can find it
+ * within the first 32768 bytes of the ELF file. Section placement keeps the
+ * entry code in dedicated sections so the 32-bit to 64-bit trampoline can be
+ * inspected independently.
+ */
+
+ENTRY(_start32)
+
 SECTIONS {
     . = 1M;
 
