@@ -36,6 +36,7 @@
 
 #![no_std]
 #![no_main]
+#![allow(static_mut_refs)]
 
 mod arch;
 mod asm;
@@ -279,9 +280,7 @@ pub extern "C" fn glacier_kernel_main(magic: u32, boot_info_addr: u32) -> ! {
     }
 
     // Initialize driver manager (Fusion 5.0.0)
-    unsafe {
-        driver::init();
-    }
+    driver::init();
     kprintln!("GLACIER_DRIVERS_INIT_OK");
 
     // Initialize scheduler tick and preemption (Fusion 3.0.0/5.0.0)

@@ -1,5 +1,7 @@
 //! Driver traits for Glacier Kernel Fusion 5.0.0
 
+#![allow(static_mut_refs)]
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum DriverType {

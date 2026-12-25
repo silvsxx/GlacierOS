@@ -1,8 +1,6 @@
 //! Block manager for GLFS
 //! Manages bitmap-based block allocation for the filesystem.
 
-use crate::driver::traits::BlockDevice;
-
 /// Block manager for GLFS filesystem
 pub struct BlockManager {
     total_blocks: u64,

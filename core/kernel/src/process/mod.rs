@@ -4,8 +4,6 @@
 
 pub mod user;
 
-pub use user::*;
-
 use crate::kprintln;
 
 /// Initialize the process manager (Fusion 5.0.0)
