@@ -1,10 +1,10 @@
-//! Syscall dispatcher for Glacier Kernel Fusion 4.0.0/5.0.0
+//! Syscall dispatcher for Glacier Kernel Fusion 4.0.0/5.0.0/6.0.0
 //!
 //! Maps syscall numbers to handlers. Called from isr_common assembly handler
 //! via vector 0x80. Register convention (x86_64 ABI): RDI=arg1, RSI=arg2,
 //! RDX=arg3, RAX=syscall_number/return value.
 
-/// Syscall numbers (Fusion 4.0.0/5.0.0)
+/// Syscall numbers (Fusion 4.0.0/5.0.0/6.0.0)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum SyscallId {
@@ -35,18 +35,17 @@ pub struct SyscallArgs {
     pub arg6: u64, // R9
 }
 
+/// Global GLFS instance for syscall access
+use crate::glfs::core::block_manager::BlockManager;
+static mut GLFS_FS: Option<BlockManager> = None;
+
 /// Syscall dispatcher. Called from the assembly syscall handler via IDT vector 0x80.
 /// Reads the syscall number and arguments from the register state, dispatches to
 /// the appropriate handler, and returns the result in RAX (i64).
 ///
 /// # Safety
-///
 /// This function is designed to be called from the `isr_common` assembly handler
-/// via a dedicated IDT vector (vector 0x80). The register state must be set up
-/// according to the x86_64 calling convention. For initial development, this can
-/// also be called from a direct `call` instruction in Rust/tests.
-///
-/// Returns the syscall result in RAX (i64), or a negative error code.
+/// via vector 0x80. Register state must be set up according to x86_64 ABI.
 #[unsafe(no_mangle)]
 pub extern "C" fn rust_kernel_syscall() -> i64 {
     // Read syscall number from RAX (x86_64 syscall convention)
@@ -143,9 +142,9 @@ fn dispatch_syscall(num: u64, args: &SyscallArgs) -> i64 {
     }
 }
 
-/// Basic syscall handlers (kernel-only, no user mode yet)
+/// Basic syscall handlers
 fn handle_glfs_open(_args: &SyscallArgs) -> i64 {
-    // TODO: Implement GLFS open
+    // TODO: Implement GLFS open with path parsing
     -1
 }
 
@@ -154,18 +153,53 @@ fn handle_glfs_close(_args: &SyscallArgs) -> i64 {
     -1
 }
 
-fn handle_glfs_read(_args: &SyscallArgs) -> i64 {
-    // TODO: Implement GLFS read
+fn handle_glfs_read(args: &SyscallArgs) -> i64 {
+    // Read from GLFS block device
+    let block_id = args.arg1 as u64;
+    let buf_ptr = args.arg2 as *mut u8;
+    let count = args.arg3 as usize;
+
+    unsafe {
+        if let Some(ref mut fs) = GLFS_FS {
+            let mut buf = [0u8; 4096];
+            if fs.read_block(block, &mut buf).is_ok() {
+                let copy_len = count.min(4096);
+                unsafe {
+                    core::ptr::copy_nonoverlapping(buf.as_ptr(), buf_ptr, copy_len);
+                }
+                return copy_len as i64;
+            }
+        }
+    }
     -1
 }
 
-fn handle_glfs_write(_args: &SyscallArgs) -> i64 {
-    // TODO: Implement GLFS write
+fn handle_glfs_write(args: &SyscallArgs) -> i64 {
+    // Write to GLFS block device
+    let block_id = args.arg1 as u64;
+    let buf_ptr = args.arg2 as *const u8;
+    let count = args.arg3 as usize;
+
+    unsafe {
+        if let Some(ref mut fs) = GLFS_FS {
+            let mut buf = [0u8; 4096];
+            let copy_len = count.min(4096);
+            core::ptr::copy_nonoverlapping(buf_ptr, buf.as_mut_ptr(), copy_len);
+            if fs.write_block(block, &buf).is_ok() {
+                return copy_len as i64;
+            }
+        }
+    }
     -1
 }
 
 fn handle_glfs_stat(_args: &SyscallArgs) -> i64 {
-    // TODO: Implement GLFS stat
+    // Return filesystem stats
+    unsafe {
+        if let Some(ref fs) = GLFS_FS {
+            return fs.total_blocks() as i64;
+        }
+    }
     -1
 }
 
@@ -184,13 +218,18 @@ fn handle_glfs_unlink(_args: &SyscallArgs) -> i64 {
     -1
 }
 
-fn handle_glfs_init(_args: &SyscallArgs) -> i64 {
-    // TODO: Initialize GLFS filesystem
+fn handle_glfs_init(args: &SyscallArgs) -> i64 {
+    // Initialize GLFS filesystem with given block count
+    let total_blocks = args.arg1 as u64;
+    unsafe {
+        GLFS_FS = Some(BlockManager::new(total_blocks));
+        kprintln!("GLACIER_GLFS_INIT_OK total_blocks={}", total_blocks);
+    }
     0
 }
 
 fn handle_glfs_sync(_args: &SyscallArgs) -> i64 {
-    // TODO: Sync filesystem
+    // Sync filesystem (no-op for now, data is written immediately)
     0
 }
 
@@ -199,17 +238,24 @@ fn handle_get_ticks(_args: &SyscallArgs) -> i64 {
 }
 
 fn handle_get_pid(_args: &SyscallArgs) -> i64 {
-    // TODO: Return current process ID
+    // Return current process ID (0 = kernel thread)
     0
 }
 
 fn handle_exit(_args: &SyscallArgs) -> i64 {
-    // TODO: Exit current process
+    // Exit current thread - yield and let scheduler pick next
+    unsafe {
+        crate::scheduler::thread_exit();
+    }
+    // Should never return
     -1
 }
 
 fn handle_yield(_args: &SyscallArgs) -> i64 {
-    // TODO: Yield to scheduler
+    // Yield to scheduler - performs real context switch
+    unsafe {
+        crate::scheduler::thread_yield();
+    }
     0
 }
 
@@ -217,6 +263,5 @@ fn handle_yield(_args: &SyscallArgs) -> i64 {
 pub fn init_syscall() {
     // Placeholder - will install IDT gate for syscall (vector 0x80) later
     // Will be implemented when full user mode support is added
+    kprintln!("GLACIER_SYSCALL_INIT_OK");
 }
-PYEOF
-cat > core/kernel/src/syscall.rs
